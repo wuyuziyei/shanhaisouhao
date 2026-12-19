@@ -1,8 +1,8 @@
 {
-  "versionCode": 15,
-  "versionName": "2.4",
+  "versionCode": 16,
+  "versionName": "2.5",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "9cec2adffaf6c6a4702c2bc631533856",
-  "changelog": "新增启动开屏动画，设置可选永不/每日首次/每次启动查看",
+  "md5": "fe6d458f13d5730068a18982849e1933",
+  "changelog": "更换开屏动画视频",
   "force": false
 }
