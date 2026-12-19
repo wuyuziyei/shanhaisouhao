@@ -1,8 +1,8 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6",
+  "versionCode": 8,
+  "versionName": "1.7",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "58f7b02512556645b8a16a3aecfcdcce",
-  "changelog": "云更新地址改为内置，界面只保留检查更新",
+  "md5": "6f285244a9e37fe4faf435e7d56d58fa",
+  "changelog": "新增 GitHub 备用更新源，主源不可用时自动切换",
   "force": false
 }
