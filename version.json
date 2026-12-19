@@ -1,8 +1,8 @@
 {
-  "versionCode": 8,
-  "versionName": "1.7",
+  "versionCode": 9,
+  "versionName": "1.8",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "6f285244a9e37fe4faf435e7d56d58fa",
-  "changelog": "新增 GitHub 备用更新源，主源不可用时自动切换",
+  "md5": "9789fc4799e70ad2e7fcf87bf311f929",
+  "changelog": "设置新增显示游戏角色名开关，默认不显示",
   "force": false
 }
