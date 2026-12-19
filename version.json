@@ -1,8 +1,8 @@
 {
-  "versionCode": 17,
-  "versionName": "2.6",
+  "versionCode": 18,
+  "versionName": "2.7",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "bebb7b0a4d21a70c10048f2eaef29729",
-  "changelog": "修复开屏动画启动前短暂闪出主界面的问题",
+  "md5": "328cee121f41f762b84a36993bdd79ab",
+  "changelog": "修复开屏视频加载前闪出默认播放按钮图标的问题",
   "force": false
 }
