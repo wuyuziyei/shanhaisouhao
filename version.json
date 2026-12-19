@@ -1,8 +1,8 @@
 {
-  "versionCode": 12,
-  "versionName": "2.1",
+  "versionCode": 13,
+  "versionName": "2.2",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "bec887b8e77ed7b53c590a465b19368e",
-  "changelog": "首次进入软件需阅读并同意万字免责条款、用户协议与隐私政策",
+  "md5": "01cf3f2ae7d94ed2fde26a44441eb879",
+  "changelog": "设置页条款与说明改为与首次启动一致的完整万字条款",
   "force": false
 }
