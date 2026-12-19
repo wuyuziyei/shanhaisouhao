@@ -1,8 +1,8 @@
 {
-  "versionCode": 13,
-  "versionName": "2.2",
+  "versionCode": 14,
+  "versionName": "2.3",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "01cf3f2ae7d94ed2fde26a44441eb879",
-  "changelog": "设置页条款与说明改为与首次启动一致的完整万字条款",
+  "md5": "e43f6196f055df82536c51a453bb968d",
+  "changelog": "新增暂停搜索：暂停时停止获取新数据并显示已筛选账号，继续后恢复",
   "force": false
 }
