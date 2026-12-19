@@ -1,8 +1,8 @@
 {
-  "versionCode": 20,
-  "versionName": "2.9",
+  "versionCode": 21,
+  "versionName": "3.0",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "7b0017d5368ae0bf6f0227c64923508f",
-  "changelog": "修复首次启动时免责条款与开屏动画同时出现、倒计时被消耗的问题",
+  "md5": "76aee95df3c98b93d0924dd03a26a92a",
+  "changelog": "设置页新增交流群1140976678与一键复制，用于反馈BUG",
   "force": false
 }
