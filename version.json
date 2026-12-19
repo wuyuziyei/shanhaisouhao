@@ -1,8 +1,8 @@
 {
-  "versionCode": 14,
-  "versionName": "2.3",
+  "versionCode": 15,
+  "versionName": "2.4",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "e43f6196f055df82536c51a453bb968d",
-  "changelog": "新增暂停搜索：暂停时停止获取新数据并显示已筛选账号，继续后恢复",
+  "md5": "9cec2adffaf6c6a4702c2bc631533856",
+  "changelog": "新增启动开屏动画，设置可选永不/每日首次/每次启动查看",
   "force": false
 }
