@@ -1,8 +1,8 @@
 {
-  "versionCode": 9,
-  "versionName": "1.8",
+  "versionCode": 10,
+  "versionName": "1.9",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "9789fc4799e70ad2e7fcf87bf311f929",
-  "changelog": "设置新增显示游戏角色名开关，默认不显示",
+  "md5": "cf094b7a2dd8be9e7b8e275a6a4cec61",
+  "changelog": "开启显示角色名前需阅读并同意免责条款、用户协议与隐私政策",
   "force": false
 }
