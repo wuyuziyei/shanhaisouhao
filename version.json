@@ -1,8 +1,8 @@
 {
-  "versionCode": 18,
-  "versionName": "2.7",
+  "versionCode": 19,
+  "versionName": "2.8",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "328cee121f41f762b84a36993bdd79ab",
-  "changelog": "修复开屏视频加载前闪出默认播放按钮图标的问题",
+  "md5": "6f6c4d8f5fd95853a75dd07597383cf8",
+  "changelog": "修复桌面图标显示为默认安卓机器人",
   "force": false
 }
