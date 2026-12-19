@@ -1,8 +1,8 @@
 {
-  "versionCode": 19,
-  "versionName": "2.8",
+  "versionCode": 20,
+  "versionName": "2.9",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "6f6c4d8f5fd95853a75dd07597383cf8",
-  "changelog": "修复桌面图标显示为默认安卓机器人",
+  "md5": "7b0017d5368ae0bf6f0227c64923508f",
+  "changelog": "修复首次启动时免责条款与开屏动画同时出现、倒计时被消耗的问题",
   "force": false
 }
