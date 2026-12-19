@@ -1,0 +1,8 @@
+{
+  "versionCode": 7,
+  "versionName": "1.6",
+  "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
+  "md5": "58f7b02512556645b8a16a3aecfcdcce",
+  "changelog": "云更新地址改为内置，界面只保留检查更新",
+  "force": false
+}
