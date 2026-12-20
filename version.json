@@ -1,8 +1,8 @@
 {
-  "versionCode": 58,
-  "versionName": "6.7",
+  "versionCode": 60,
+  "versionName": "6.9",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "d8c9b04a10f7e556df6f3c0eedd275d8",
-  "changelog": "暂时停用云端搜索（保留实时搜索）；隐藏设置页云端地址；价格默认101；区服排序+搜索",
-  "force": false
+  "md5": "7a8e02d96c6d1b8667cdfff4606140f1",
+  "changelog": "强制更新；暂时隐藏情绪数量和图鉴情绪分类",
+  "force": true
 }
