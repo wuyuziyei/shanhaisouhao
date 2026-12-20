@@ -1,8 +1,8 @@
 {
-  "versionCode": 56,
-  "versionName": "6.5",
+  "versionCode": 57,
+  "versionName": "6.6",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "31f0534ca048024660bc5fbed594d751",
-  "changelog": "恢复云端快速搜索；价格默认101；区服排序+搜索；修复灵蕴等级显示和名字；云端大数据分块加载",
+  "md5": "ce6d22497c653a06fcf4bddd1fbbae33",
+  "changelog": "隐藏设置页云端数据地址输入框（固定用官方源）；保留云端快速搜索",
   "force": false
 }
