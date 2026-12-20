@@ -1,8 +1,8 @@
 {
-  "versionCode": 21,
-  "versionName": "3.0",
+  "versionCode": 50,
+  "versionName": "5.9",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "76aee95df3c98b93d0924dd03a26a92a",
-  "changelog": "设置页新增交流群1140976678与一键复制，用于反馈BUG",
+  "md5": "7993c1db4f5bc4abb971b8ebd48f7982",
+  "changelog": "修复元素灵蕴等级显示（只取珰珠/光珀/空青，6个等级相加）；展开显示真实灵韵名字",
   "force": false
 }
