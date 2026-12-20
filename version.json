@@ -1,8 +1,8 @@
 {
-  "versionCode": 50,
-  "versionName": "5.9",
+  "versionCode": 56,
+  "versionName": "6.5",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "7993c1db4f5bc4abb971b8ebd48f7982",
-  "changelog": "修复元素灵蕴等级显示（只取珰珠/光珀/空青，6个等级相加）；展开显示真实灵韵名字",
+  "md5": "31f0534ca048024660bc5fbed594d751",
+  "changelog": "恢复云端快速搜索；价格默认101；区服排序+搜索；修复灵蕴等级显示和名字；云端大数据分块加载",
   "force": false
 }
