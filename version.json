@@ -1,8 +1,8 @@
 {
-  "versionCode": 74,
-  "versionName": "8.3",
+  "versionCode": 81,
+  "versionName": "9.0",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "8dd24ac129e1c6adae70c43840481d10",
-  "changelog": "QQ扫码登录改为悬浮窗二维码（不刷新、可存图、扫码确认后自动切回）；新增情绪数量筛选与排序；新增元素灵韵等级筛选；图鉴服装细分10类；修复多项体验问题",
+  "md5": "1f5fe84862a5625adf8f38e7f29c6625",
+  "changelog": "v9.0 神兽徽标与价格同行对齐，标签只保留购买期/公示期与全红装备/全橙装备；v8.9 可还价价签移到价格下方；v8.8 支持还价账号显示超市价签「可还价」；v8.7 修复真机扫码登录成功后不自动切回（多策略重试+悬浮窗/通知兜底）；v8.6 真机悬浮窗扫码登录加固；v8.5 神兽数量移至卡片顶部炫彩金色徽标；v8.4 结果卡片新增神兽数量；v8.3 排序新增情绪数量",
   "force": true
 }
