@@ -1,8 +1,8 @@
 {
-  "versionCode": 66,
-  "versionName": "7.5",
+  "versionCode": 74,
+  "versionName": "8.3",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "3896d7a1b6098c03d0dcbc24483caef1",
-  "changelog": "修复情绪称号识别（重建134条映射，纠正旧表全错）；新增元素灵蕴排序",
+  "md5": "8dd24ac129e1c6adae70c43840481d10",
+  "changelog": "QQ扫码登录改为悬浮窗二维码（不刷新、可存图、扫码确认后自动切回）；新增情绪数量筛选与排序；新增元素灵韵等级筛选；图鉴服装细分10类；修复多项体验问题",
   "force": true
 }
