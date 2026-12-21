@@ -1,8 +1,8 @@
 {
-  "versionCode": 60,
-  "versionName": "6.9",
+  "versionCode": 66,
+  "versionName": "7.5",
   "apkUrl": "https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk",
-  "md5": "7a8e02d96c6d1b8667cdfff4606140f1",
-  "changelog": "强制更新；暂时隐藏情绪数量和图鉴情绪分类",
+  "md5": "3896d7a1b6098c03d0dcbc24483caef1",
+  "changelog": "修复情绪称号识别（重建134条映射，纠正旧表全错）；新增元素灵蕴排序",
   "force": true
 }
