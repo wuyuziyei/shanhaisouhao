@@ -1,0 +1,47 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'ios-v*'
+
+jobs:
+  build:
+    name: Build unsigned IPA (macOS runner)
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare frontend assets from published APK
+        run: |
+          set -e
+          mkdir -p android_app
+          if [ ! -f app.apk ]; then
+            curl -fsSL --retry 3 -o app.apk \
+              https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk
+          fi
+          rm -rf apk_x android_app/assets
+          unzip -q app.apk 'assets/*' -d apk_x
+          mkdir -p android_app/assets
+          cp -R apk_x/assets/. android_app/assets/
+          echo '--- extracted assets ---'
+          ls -la android_app/assets
+
+      - name: Build IPA
+        working-directory: ios_app
+        run: |
+          chmod +x build_ipa.sh
+          ./build_ipa.sh
+
+      - name: Show result
+        run: ls -lh ios_app/build/
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shanyitong-ipa
+          path: ios_app/build/*.ipa
+          if-no-files-found: error

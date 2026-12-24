@@ -1,0 +1,142 @@
+#!/bin/bash
+# =============================================================================
+# 山海一点通 iOS 版 —— 一键打包 IPA（macOS）
+#
+#   ./build_ipa.sh                                   # ad-hoc 签名，侧载（Sideloadly / AltStore）用
+#   SIGN_IDENTITY="Apple Distribution: Your Name" \
+#   PROFILE="/path/to/Your.mobileprovision" \
+#   ./build_ipa.sh                                   # 正式证书签名，可上传 TestFlight / App Store
+#
+# 依赖：macOS + Xcode Command Line Tools（xcode-select --install）
+# 产物：ios_app/build/山海一点通_v16.0.ipa
+# =============================================================================
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/.." && pwd)"
+VERSION_NAME="${VERSION_NAME:-16.0}"
+VERSION_CODE="${VERSION_CODE:-160}"
+BUNDLE_ID="${BUNDLE_ID:-com.wb.wxs.shanyitong}"
+MIN_IOS="${MIN_IOS:-14.0}"
+SIGN_IDENTITY="${SIGN_IDENTITY:-}"
+PROFILE="${PROFILE:-}"
+WEB_SRC="${SHYDT_WEB_DIR:-$ROOT/android_app/assets}"
+BUILD_DIR="$HERE/build"
+APP_NAME="山海一点通"
+APP="$BUILD_DIR/$APP_NAME.app"
+IPA="$BUILD_DIR/${APP_NAME}_v${VERSION_NAME}.ipa"
+
+echo "==> 项目根目录 : $ROOT"
+echo "==> 前端资源   : $WEB_SRC"
+
+if [ ! -d "$WEB_SRC" ]; then
+  echo "!! 找不到前端资源目录：$WEB_SRC" >&2
+  echo "   可用 SHYDT_WEB_DIR=/path/to/assets 指定" >&2
+  exit 1
+fi
+
+echo "==> [1/6] 检查工具链"
+if ! xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
+  echo "!! 找不到 iOS SDK，请先执行：xcode-select --install" >&2
+  exit 1
+fi
+SDK_PATH="$(xcrun --sdk iphoneos --show-sdk-path)"
+SWIFTC="$(xcrun --sdk iphoneos --find swiftc)"
+echo "    SDK: $SDK_PATH"
+
+echo "==> [2/6] 清理旧产物"
+rm -rf "$BUILD_DIR"
+mkdir -p "$APP"
+
+echo "==> [3/6] 编译 Swift 源码"
+"$SWIFTC" \
+  -sdk "$SDK_PATH" \
+  -target "arm64-apple-ios$MIN_IOS" \
+  -swift-version 5 \
+  -O -wmo \
+  -o "$APP/Shanyitong" \
+  "$HERE"/Shanyitong/*.swift \
+  -framework UIKit \
+  -framework WebKit \
+  -framework Network \
+  -framework Foundation \
+  -framework Photos \
+  -framework PhotosUI
+
+echo "==> [4/6] 组装 .app"
+cp "$HERE/Resources/Info.plist" "$APP/Info.plist"
+cp "$HERE/Resources/AssetBridge.js" "$APP/AssetBridge.js"
+# 图标：优先用仓库里的 PNG；没有就用 ICON_SRC（CI 从 APK 里取）现场生成
+ICON_SRC="${ICON_SRC:-}"
+if ls "$HERE"/Resources/AppIcon*.png >/dev/null 2>&1; then
+  for icon in "$HERE"/Resources/AppIcon*.png; do
+    [ -e "$icon" ] && cp "$icon" "$APP/"
+  done
+elif [ -n "$ICON_SRC" ] && [ -f "$ICON_SRC" ]; then
+  sips -z 120 120 "$ICON_SRC" --out "$APP/AppIcon60x60@2x.png" >/dev/null
+  sips -z 180 180 "$ICON_SRC" --out "$APP/AppIcon60x60@3x.png" >/dev/null
+  sips -z 76 76 "$ICON_SRC" --out "$APP/AppIcon76x76~ipad.png" >/dev/null
+  sips -z 152 152 "$ICON_SRC" --out "$APP/AppIcon76x76~ipad@2x.png" >/dev/null
+  sips -z 167 167 "$ICON_SRC" --out "$APP/AppIcon83.5x83.5~ipad@2x.png" >/dev/null
+  echo "    已用 $ICON_SRC 生成 iOS 图标"
+else
+  echo "    没有图标资源，App 将使用系统默认图标"
+fi
+# iPhone 通用 retina 图标名（~ipad 变体在 iPhone 上不会被采用）
+if [ -f "$APP/AppIcon76x76~ipad@2x.png" ] && [ ! -f "$APP/AppIcon76x76@2x.png" ]; then
+  cp "$APP/AppIcon76x76~ipad@2x.png" "$APP/AppIcon76x76@2x.png"
+fi
+mkdir -p "$APP/web"
+if command -v rsync >/dev/null 2>&1; then
+  rsync -a --delete "$WEB_SRC/" "$APP/web/"
+else
+  rm -rf "$APP/web"
+  cp -R "$WEB_SRC" "$APP/web"
+fi
+
+PLIST_BUDDY="/usr/libexec/PlistBuddy"
+if [ -x "$PLIST_BUDDY" ]; then
+  "$PLIST_BUDDY" -c "Set :CFBundleIdentifier $BUNDLE_ID" "$APP/Info.plist" >/dev/null
+  "$PLIST_BUDDY" -c "Set :CFBundleShortVersionString $VERSION_NAME" "$APP/Info.plist" >/dev/null
+  "$PLIST_BUDDY" -c "Set :CFBundleVersion $VERSION_CODE" "$APP/Info.plist" >/dev/null
+fi
+
+echo "==> [5/6] 签名"
+if [ -n "$SIGN_IDENTITY" ]; then
+  ENTITLEMENTS="$HERE/Resources/Shanyitong.entitlements"
+  if [ ! -f "$ENTITLEMENTS" ]; then
+    cat > "$ENTITLEMENTS" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>get-task-allow</key>
+	<false/>
+</dict>
+</plist>
+PLIST
+  fi
+  if [ -n "$PROFILE" ]; then
+    cp "$PROFILE" "$APP/embedded.mobileprovision"
+  fi
+  codesign --force --sign "$SIGN_IDENTITY" --entitlements "$ENTITLEMENTS" --timestamp "$APP"
+else
+  echo "    未提供 SIGN_IDENTITY，使用 ad-hoc 签名（可被 Sideloadly / AltStore 重新签名）"
+  codesign --force --sign - "$APP"
+fi
+codesign --verify "$APP" || echo "    (警告: codesign --verify 未通过，Sideloadly 重新签名时会覆盖)"
+
+echo "==> [6/6] 打包 IPA"
+rm -rf "$BUILD_DIR/Payload"
+mkdir -p "$BUILD_DIR/Payload"
+cp -R "$APP" "$BUILD_DIR/Payload/"
+cd "$BUILD_DIR"
+rm -f "$IPA"
+zip -qry "$IPA" Payload
+echo
+echo "打包完成：$IPA"
+ls -lh "$IPA"
+echo
+echo "安装方式："
+echo "  侧载安装：Sideloadly / AltStore / TrollStore 打开该 ipa 重新签名后安装"
+echo "  正式分发：带 Apple Developer 证书重新打包后上传 App Store Connect / TestFlight"

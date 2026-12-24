@@ -1,0 +1,59 @@
+# 用 XcodeGen 生成 Xcode 工程（可选，方便在 Xcode 里调试）
+#   brew install xcodegen
+#   cd ios_app && xcodegen generate && open Shanyitong.xcodeproj
+name: Shanyitong
+options:
+  bundleIdPrefix: com.wb.wxs
+  deploymentTarget:
+    iOS: "14.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "16.0"
+    CURRENT_PROJECT_VERSION: "160"
+    PRODUCT_BUNDLE_IDENTIFIER: com.wb.wxs.shanyitong
+    INFOPLIST_FILE: Resources/Info.plist
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_OPTIMIZATION_LEVEL: "-O"
+
+targets:
+  Shanyitong:
+    type: application
+    platform: iOS
+    sources:
+      - path: Shanyitong
+      - path: Resources/AssetBridge.js
+        type: file
+        buildPhase: resources
+      - path: Resources/AppIcon60x60@2x.png
+        type: file
+        buildPhase: resources
+      - path: Resources/AppIcon60x60@3x.png
+        type: file
+        buildPhase: resources
+      - path: Resources/AppIcon76x76~ipad.png
+        type: file
+        buildPhase: resources
+      - path: Resources/AppIcon76x76~ipad@2x.png
+        type: file
+        buildPhase: resources
+      - path: Resources/AppIcon83.5x83.5~ipad@2x.png
+        type: file
+        buildPhase: resources
+    postBuildScripts:
+      - name: Sync web assets
+        script: |
+          WEB="${SRCROOT}/../android_app/assets"
+          DST="${BUILT_PRODUCTS_DIR}/${WRAPPER_NAME}/web"
+          mkdir -p "$DST"
+          if command -v rsync >/dev/null 2>&1; then
+            rsync -a --delete "$WEB/" "$DST/"
+          else
+            rm -rf "$DST"; cp -R "$WEB" "$DST"
+          fi
+    scheme:
+      gatherCoverageData: false
