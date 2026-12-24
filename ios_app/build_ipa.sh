@@ -83,6 +83,10 @@ lipo -info "$APP/Shanyitong"
 echo "==> [4/6] 组装 .app"
 cp "$HERE/Resources/Info.plist" "$APP/Info.plist"
 cp "$HERE/Resources/AssetBridge.js" "$APP/AssetBridge.js"
+# iOS 13 没有启动屏会被强制跑兼容模式（整屏缩小+黑边），必须带上 storyboard
+if [ -f "$HERE/Resources/LaunchScreen.storyboard" ]; then
+  cp "$HERE/Resources/LaunchScreen.storyboard" "$APP/LaunchScreen.storyboard"
+fi
 # 图标：优先用仓库里的 PNG；没有就用 ICON_SRC（CI 从 APK 里取）现场生成
 ICON_SRC="${ICON_SRC:-}"
 if ls "$HERE"/Resources/AppIcon*.png >/dev/null 2>&1; then
