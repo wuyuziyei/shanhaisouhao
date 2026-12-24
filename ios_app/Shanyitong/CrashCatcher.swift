@@ -79,11 +79,23 @@ private func shydtWriteCrashFile(_ text: String) {
     close(fd)
 }
 
+/// 取主可执行文件的加载基址（PC 侧用 base 还原符号地址）
+private var shydtAnchorByte: UInt8 = 0
+
+private func shydtImageBase() -> UInt64 {
+    var info = Dl_info()
+    let anchor = withUnsafePointer(to: &shydtAnchorByte) { UnsafeRawPointer($0) }
+    if dladdr(anchor, &info) != 0, let base = info.dli_fbase {
+        return UInt(bitPattern: base)
+    }
+    return 0
+}
+
 private func shydtSignalHandler(_ sig: Int32) {
     var frames = [UnsafeMutableRawPointer?](repeating: nil, count: 96)
     let count = backtrace(&frames, Int32(frames.count))
     var text = "致命信号：\(sig)\n"
-    text += String(format: "slide=0x%llx\n", UInt(bitPattern: _dyld_get_image_vmaddr_slide(0)))
+    text += String(format: "base=0x%llx\n", shydtImageBase())
     for i in 0..<Int(count) {
         text += String(format: "#%d 0x%llx\n", i, UInt(bitPattern: frames[i]))
     }
@@ -127,13 +139,13 @@ final class CrashReportViewController: UIViewController {
         view.addSubview(btn)
 
         NSLayoutConstraint.activate([
-            tv.topAnchor.constraint(equalTo: view.safeAreaLayoutAnchor.topAnchor, constant: 8),
+            tv.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
             tv.bottomAnchor.constraint(equalTo: btn.topAnchor, constant: -8),
             tv.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
             tv.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -8),
             btn.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
             btn.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
-            btn.bottomAnchor.constraint(equalTo: view.safeAreaLayoutAnchor.bottomAnchor, constant: -12),
+            btn.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12),
             btn.heightAnchor.constraint(equalToConstant: 46)
         ])
     }
