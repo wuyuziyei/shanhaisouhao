@@ -171,7 +171,7 @@ final class ScriptBridge: NSObject, WKScriptMessageHandler {
             switch result {
             case .success(let r):
                 let body = r.text
-                let units = body.utf16
+                let units = Array(body.utf16)
                 let total = units.count
                 let maxUnits = 200 * 1024
                 var bounds: [(Int, Int)] = []

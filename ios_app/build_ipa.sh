@@ -17,7 +17,7 @@ ROOT="$(cd "$HERE/.." && pwd)"
 VERSION_NAME="${VERSION_NAME:-16.0}"
 VERSION_CODE="${VERSION_CODE:-160}"
 BUNDLE_ID="${BUNDLE_ID:-com.wb.wxs.shanyitong}"
-MIN_IOS="${MIN_IOS:-13.0}"
+MIN_IOS="${MIN_IOS:-13.4}"
 SIGN_IDENTITY="${SIGN_IDENTITY:-}"
 PROFILE="${PROFILE:-}"
 WEB_SRC="${SHYDT_WEB_DIR:-$ROOT/android_app/assets}"
@@ -55,7 +55,7 @@ compile_swift() {
     -target "arm64-apple-ios$MIN_IOS" \
     -swift-version 5 \
     -O -wmo \
-    "$@" \
+    -Xlinker -rpath -Xlinker "@executable_path/Frameworks" \
     -o "$APP/Shanyitong" \
     "$HERE"/Shanyitong/*.swift \
     -framework UIKit \
@@ -64,20 +64,30 @@ compile_swift() {
     -framework Foundation
 }
 
-# iOS 设备不自带 Swift 运行时，必须静态链接，否则启动即报 libswiftCore.dylib 缺失
-if ! compile_swift -static-stdlib; then
-  echo "    静态 Swift 运行时链接失败，改为动态链接并把运行时内嵌进 App"
-  compile_swift
-  mkdir -p "$APP/Frameworks"
-  for lib in /usr/lib/swift/iphoneos/libswift*.dylib; do
-    [ -e "$lib" ] || continue
-    cp "$lib" "$APP/Frameworks/"
-  done
-  for lib in "$APP"/Frameworks/libswift*.dylib; do
-    [ -e "$lib" ] || continue
-    codesign --force --sign - "$lib"
-  done
+compile_swift
+
+# 新版 Xcode 已移除 -static-stdlib，而 iOS 设备不自带 Swift 运行时，
+# 必须把工具链里的运行时 dylib 内嵌到 App/Frameworks 并逐个签名，否则启动即崩
+RUNTIME_CANDIDATES="$(dirname "$(dirname "$SWIFTC")")/lib/swift/iphoneos"
+RUNTIME_CANDIDATES="$RUNTIME_CANDIDATES /usr/lib/swift/iphoneos $(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos"
+mkdir -p "$APP/Frameworks"
+RUNTIME_FOUND=""
+for d in $RUNTIME_CANDIDATES; do
+  if ls "$d"/libswift*.dylib >/dev/null 2>&1; then
+    cp "$d"/libswift*.dylib "$APP/Frameworks/"
+    RUNTIME_FOUND="$d"
+    break
+  fi
+done
+if [ -z "$RUNTIME_FOUND" ]; then
+  echo "!! 找不到 Swift 运行时 dylib，App 启动会失败" >&2
+  exit 1
 fi
+echo "    已内嵌 Swift 运行时：$RUNTIME_FOUND"
+for lib in "$APP"/Frameworks/libswift*.dylib; do
+  [ -e "$lib" ] || continue
+  codesign --force --sign - "$lib"
+done
 lipo -info "$APP/Shanyitong"
 
 echo "==> [4/6] 组装 .app"

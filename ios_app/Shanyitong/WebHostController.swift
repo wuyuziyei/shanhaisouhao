@@ -174,11 +174,11 @@ final class WebHostController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
     }
 
-    func bridgeQRReady(dataUrl: String, pollUrl: String) { qrController?.qrReady(dataUrl: dataUrl, pollUrl: pollUrl) }
-    func bridgeQRError(_ message: String) { qrController?.qrError(message) }
-    func bridgeQRRefresh() { qrController?.refresh() }
-    func bridgeQRSave() { qrController?.saveToAlbum() }
-    func bridgeQRClose() { qrController?.cancel() }
+    func bridgeQRReady(dataUrl: String, pollUrl: String) { qrController?.bridgeQRReady(dataUrl: dataUrl, pollUrl: pollUrl) }
+    func bridgeQRError(_ message: String) { qrController?.bridgeQRError(message) }
+    func bridgeQRRefresh() { qrController?.bridgeQRRefresh() }
+    func bridgeQRSave() { qrController?.bridgeQRSave() }
+    func bridgeQRClose() { qrController?.bridgeQRClose() }
 
     func bridgeLoginResult(_ json: String) {
         deliverLoginResult(json)
@@ -209,7 +209,7 @@ final class WebHostController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
         let store = WKWebsiteDataStore.default().httpCookieStore
         for cookie in cookies {
-            store.setCookie(cookie) { _ in }
+            store.setCookie(cookie) { }
         }
         guard let u = URL(string: url) else { return }
         DispatchQueue.main.async { [weak self] in self?.openInDetailBrowser(u) }
@@ -270,7 +270,7 @@ final class WebHostController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 self.banner = b
                 self.view.addSubview(b)
             }
-            self.banner?.show(title: title, text: text, progress: 0, max: 0)
+            self.banner?.show(title: title, text: text, progress: 0, maxValue: 0)
         }
     }
 
@@ -280,7 +280,7 @@ final class WebHostController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let progress = note.userInfo?["progress"] as? Int ?? 0
         let max = note.userInfo?["max"] as? Int ?? 0
         DispatchQueue.main.async { [weak self] in
-            self?.banner?.show(title: title, text: text, progress: progress, max: max)
+            self?.banner?.show(title: title, text: text, progress: progress, maxValue: max)
         }
     }
 

@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ['macos-latest', 'macos-15', 'macos-26']
+        os: ['macos-15']
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -41,6 +41,14 @@ jobs:
           echo '--- extracted assets ---'
           ls -la android_app/assets
 
+      - name: Validate launch storyboard
+        working-directory: ios_app
+        run: |
+          if [ -f Resources/LaunchScreen.storyboard ]; then
+            ibtool --errors --warnings --notices --output-format human-readable-text \
+              --compile /tmp/LaunchScreen.storyboardc Resources/LaunchScreen.storyboard
+          fi
+
       - name: Build IPA
         working-directory: ios_app
         run: |
@@ -53,6 +61,6 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: shanyitong-ipa-${{ matrix.os }}
+          name: shanyitong-ipa
           path: ios_app/build/*.ipa
           if-no-files-found: error

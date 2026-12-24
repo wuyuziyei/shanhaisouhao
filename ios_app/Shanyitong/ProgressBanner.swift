@@ -40,12 +40,12 @@ final class ProgressBanner: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func show(title: String, text: String, progress: Int, max: Int) {
+    func show(title: String, text: String, progress: Int, maxValue: Int) {
         titleLabel.text = title
         textLabel.text = text
-        if max > 0 {
+        if maxValue > 0 {
             bar.isHidden = false
-            bar.progress = min(1, max(0, Float(progress) / Float(max)))
+            bar.progress = min(1, Swift.max(0, Float(progress) / Float(maxValue)))
         } else {
             bar.isHidden = true
         }

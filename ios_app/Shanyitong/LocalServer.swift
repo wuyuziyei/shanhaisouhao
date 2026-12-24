@@ -50,12 +50,13 @@ final class LocalServer {
             return
         }
         let candidate = candidates[index]
-        guard let listener = try? NWListener(using: .tcp, on: UInt16(candidate)) else {
+        guard let port = NWEndpoint.Port(rawValue: UInt16(candidate)),
+              let listener = try? NWListener(using: .tcp, on: port) else {
             attempt(candidates, index: index + 1, completion: completion)
             return
         }
         var settled = false
-        listener.stateUpdateHandler = { [weak self] state in
+        listener.stateUpdateHandler = { [weak self] (state: NWListener.State) in
             guard let self = self else { return }
             switch state {
             case .ready:
@@ -254,14 +255,14 @@ final class LocalServer {
         http.request(url, method: method, headers: headers, body: body, timeout: 40) { result in
             switch result {
             case .success(let r):
-                completion(json([
+                completion(self.json([
                     "status": r.status,
                     "statusText": HTTPURLResponse.localizedString(forStatusCode: r.status),
                     "headers": r.headers,
                     "bodyB64": r.body.base64EncodedString()
                 ]))
             case .failure(let e):
-                completion(json(["error": e.localizedDescription]))
+                completion(self.json(["error": e.localizedDescription]))
             }
         }
     }
