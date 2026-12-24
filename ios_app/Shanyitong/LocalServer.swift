@@ -1,4 +1,5 @@
 import Foundation
+import Dispatch
 import Network
 
 /// App 内置的本地 HTTP 服务：
@@ -38,47 +39,89 @@ final class LocalServer {
     // MARK: - 启动
 
     func start(completion: @escaping (Result<Int, Error>) -> Void) {
+        // iOS 上不能依赖固定端口：8971...8999 可能被系统或其它进程占用，
+        // 而 NWListener 对显式端口的失败反馈很弱（只有 .failed，没有原因）。
+        // 策略：先在系统临时端口段随机试若干个，再回退到 8971...8999。
         var candidates: [Int] = []
         let saved = UserDefaults.standard.integer(forKey: "shydt.port")
         if saved > 0 { candidates.append(saved) }
+        for _ in 0..<24 { candidates.append(Int.random(in: 49152...65535)) }
         for p in 8971...8999 where !candidates.contains(p) { candidates.append(p) }
-        attempt(candidates, index: 0, completion: completion)
+        attempt(candidates, index: 0, lastError: nil, completion: completion)
     }
 
-    private func attempt(_ candidates: [Int], index: Int, completion: @escaping (Result<Int, Error>) -> Void) {
+    private func attempt(_ candidates: [Int], index: Int, lastError: String?,
+                         completion: @escaping (Result<Int, Error>) -> Void) {
         guard index < candidates.count else {
+            let detail = (lastError ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = detail.isEmpty
+                ? "无法启动本地服务（端口被占用）"
+                : "无法启动本地服务（端口被占用）：\(detail)"
             completion(.failure(NSError(domain: "shydt.server", code: -1,
-                userInfo: [NSLocalizedDescriptionKey: "无法启动本地服务（端口被占用）"])))
+                userInfo: [NSLocalizedDescriptionKey: text])))
             return
         }
         let candidate = candidates[index]
-        guard let port = NWEndpoint.Port(rawValue: UInt16(candidate)),
-              let listener = try? NWListener(using: .tcp, on: port) else {
-            attempt(candidates, index: index + 1, completion: completion)
+        guard let port = NWEndpoint.Port(rawValue: UInt16(candidate)) else {
+            attempt(candidates, index: index + 1, lastError: lastError, completion: completion)
+            return
+        }
+        let listener: NWListener
+        do {
+            listener = try NWListener(using: .tcp, on: port)
+        } catch {
+            let text = "port \(candidate) 创建失败：\(error)"
+            NSLog("[shydt] %@", text)
+            attempt(candidates, index: index + 1, lastError: text, completion: completion)
             return
         }
         var settled = false
+        // 单个候选端口最多等 5 秒，超时即换下一个（iOS 上 NWListener 可能一直停在 .waiting）
+        var timeout: DispatchWorkItem?
         listener.stateUpdateHandler = { [weak self] (state: NWListener.State) in
             guard let self = self else { return }
             switch state {
             case .ready:
                 guard !settled else { return }
                 settled = true
+                timeout?.cancel()
                 listener.stateUpdateHandler = nil
                 self.listener = listener
                 self.port = candidate
                 UserDefaults.standard.set(candidate, forKey: "shydt.port")
                 listener.newConnectionHandler = { conn in self.handle(conn) }
                 completion(.success(candidate))
-            case .failed:
+            case .failed(let error):
                 guard !settled else { return }
                 settled = true
-                self.attempt(candidates, index: index + 1, completion: completion)
+                timeout?.cancel()
+                listener.stateUpdateHandler = nil
+                listener.cancel()
+                let text = "port \(candidate) 失败：\(error)"
+                NSLog("[shydt] %@", text)
+                self.attempt(candidates, index: index + 1, lastError: text, completion: completion)
+            case .cancelled:
+                if !settled {
+                    settled = true
+                    timeout?.cancel()
+                    self.attempt(candidates, index: index + 1, lastError: lastError, completion: completion)
+                }
             default:
                 break
             }
         }
         listener.start(queue: queue)
+        let work = DispatchWorkItem { [weak self] in
+            guard !settled else { return }
+            settled = true
+            listener.stateUpdateHandler = nil
+            listener.cancel()
+            let text = "port \(candidate) 等待超时"
+            NSLog("[shydt] %@", text)
+            self?.attempt(candidates, index: index + 1, lastError: text, completion: completion)
+        }
+        timeout = work
+        queue.asyncAfter(deadline: .now() + 5, execute: work)
     }
 
     func stop() {
