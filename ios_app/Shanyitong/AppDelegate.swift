@@ -6,11 +6,16 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     private var host: WebHostController?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        CrashCatcher.install()
         let window = UIWindow(frame: UIScreen.main.bounds)
-        let host = WebHostController()
-        self.host = host
-        window.rootViewController = host
         window.backgroundColor = UIColor(red: 0.043, green: 0.043, blue: 0.059, alpha: 1)
+        if let report = CrashCatcher.takePendingReport() {
+            window.rootViewController = CrashReportViewController(text: report)
+        } else {
+            let host = WebHostController()
+            self.host = host
+            window.rootViewController = host
+        }
         window.makeKeyAndVisible()
         self.window = window
         return true

@@ -29,8 +29,15 @@ final class ScriptBridge: NSObject, WKScriptMessageHandler {
     func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let op = body["op"] as? String else { return }
         let args = body["args"] as? [Any] ?? []
-        func str(_ i: Int) -> String { return (args[i] as? String) ?? "" }
-        func num(_ i: Int) -> Int { return (args[i] as? Int) ?? (args[i] as? Double).map { Int($0) } ?? 0 }
+        // args 可能比预期少（前端调用参数个数不一致），直接下标会 Index out of range 直接崩
+        func str(_ i: Int) -> String {
+            guard i >= 0, i < args.count else { return "" }
+            return (args[i] as? String) ?? ""
+        }
+        func num(_ i: Int) -> Int {
+            guard i >= 0, i < args.count else { return 0 }
+            return (args[i] as? Int) ?? (args[i] as? Double).map { Int($0) } ?? 0
+        }
 
         switch op {
         case "checkUpdate":

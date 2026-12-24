@@ -252,6 +252,7 @@ final class LocalServer {
 
     private func record(_ text: String) {
         NSLog("[shydt] %@", text)
+        DiagLog.append(text)
         failures.append(text)
         if failures.count > 24 {
             failures.removeFirst(failures.count - 24)
