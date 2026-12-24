@@ -7,9 +7,16 @@ on:
       - 'ios-v*'
 
 jobs:
+  probe:
+    name: Probe (ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping
+        run: echo "workflow ok, runner=$RUNNER_OS"
+
   build:
     name: Build unsigned IPA (macOS runner)
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - name: Checkout
