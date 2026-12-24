@@ -1,5 +1,6 @@
 import Foundation
 import Dispatch
+import Darwin
 import Network
 
 /// App 内置的本地 HTTP 服务：
@@ -7,6 +8,13 @@ import Network
 ///     —— 用 http 源而不是 file://，保证 localStorage 有稳定 origin、页面同源可用
 ///  2) /__proxy  —— 原生代发跨域请求，绕开 WKWebView 的 CORS 限制
 ///  3) /__store  —— 本地账号库 / 结果缓存的文件读写（同步 XHR 调用，不受 localStorage 容量限制）
+///
+/// iOS 13.6.1 真机实测：`NWListener(using: .tcp, on: port)`（只给端口、不给 host）
+/// 会直接以 POSIXErrorCode: Invalid argument 失败（换任何端口号都一样）。
+/// 因此这里改成三级策略：
+///   A. 显式绑定回环地址 127.0.0.1（requiredLocalEndpoint）并关闭 peer-to-peer
+///   B. 仍然失败则退回纯 BSD socket 实现，完全不依赖 Network.framework
+///   C. 每个候选端口都做一次 /__ping 自检，只有真能服务才宣布启动成功
 final class LocalServer {
     struct Request {
         var method = "GET"
@@ -21,14 +29,27 @@ final class LocalServer {
         var body = Data()
     }
 
+    private struct Attempt {
+        var host: String
+        var port: Int
+        /// true  = 绑定端点写进 NWParameters（构造前）
+        /// false = 构造 NWListener 之后再写进 listener.parameters
+        var endpointOnParams: Bool
+    }
+
     private let root: URL
     private let store: LocalStore
     private let http: HTTPClient
     private let queue = DispatchQueue(label: "shydt.server", qos: .userInitiated)
     private var listener: NWListener?
+    private var rawServer: RawServer?
     private(set) var port: Int = 0
     /// 保持活跃连接处理器不被释放（否则连接会立刻断开）
     private var handlers: [ObjectIdentifier: ConnHandler] = [:]
+    private var rawHandlers: [Int32: RawConnHandler] = [:]
+    private let rawLock = NSLock()
+    private var failures: [String] = []
+    private var portCandidates: [Int] = []
 
     init(root: URL, store: LocalStore, http: HTTPClient) {
         self.root = root
@@ -39,44 +60,63 @@ final class LocalServer {
     // MARK: - 启动
 
     func start(completion: @escaping (Result<Int, Error>) -> Void) {
-        // iOS 上不能依赖固定端口：8971...8999 可能被系统或其它进程占用，
-        // 而 NWListener 对显式端口的失败反馈很弱（只有 .failed，没有原因）。
-        // 策略：先在系统临时端口段随机试若干个，再回退到 8971...8999。
-        var candidates: [Int] = []
+        failures = []
+        var ports: [Int] = []
         let saved = UserDefaults.standard.integer(forKey: "shydt.port")
-        if saved > 0 { candidates.append(saved) }
-        for _ in 0..<24 { candidates.append(Int.random(in: 49152...65535)) }
-        for p in 8971...8999 where !candidates.contains(p) { candidates.append(p) }
-        attempt(candidates, index: 0, lastError: nil, completion: completion)
+        if saved > 0 { ports.append(saved) }
+        if !ports.contains(8971) { ports.append(8971) }
+        for _ in 0..<3 { ports.append(Int.random(in: 49152...65535)) }
+        portCandidates = ports
+
+        var plan: [Attempt] = []
+        for p in ports {
+            plan.append(Attempt(host: "127.0.0.1", port: p, endpointOnParams: true))
+            plan.append(Attempt(host: "127.0.0.1", port: p, endpointOnParams: false))
+        }
+        attemptNetwork(plan, index: 0, completion: completion)
     }
 
-    private func attempt(_ candidates: [Int], index: Int, lastError: String?,
-                         completion: @escaping (Result<Int, Error>) -> Void) {
-        guard index < candidates.count else {
-            let detail = (lastError ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let text = detail.isEmpty
-                ? "无法启动本地服务（端口被占用）"
-                : "无法启动本地服务（端口被占用）：\(detail)"
-            completion(.failure(NSError(domain: "shydt.server", code: -1,
-                userInfo: [NSLocalizedDescriptionKey: text])))
+    private func attemptNetwork(_ plan: [Attempt], index: Int,
+                               completion: @escaping (Result<Int, Error>) -> Void) {
+        guard index < plan.count else {
+            record("NWListener 全部候选失败，改用 POSIX socket")
+            attemptRaw(index: 0, completion: completion)
             return
         }
-        let candidate = candidates[index]
-        guard let port = NWEndpoint.Port(rawValue: UInt16(candidate)) else {
-            attempt(candidates, index: index + 1, lastError: lastError, completion: completion)
+        let a = plan[index]
+        guard let nwPort = NWEndpoint.Port(rawValue: UInt16(a.port)) else {
+            attemptNetwork(plan, index: index + 1, completion: completion)
             return
         }
-        let listener: NWListener
-        do {
-            listener = try NWListener(using: .tcp, on: port)
-        } catch {
-            let text = "port \(candidate) 创建失败：\(error)"
-            NSLog("[shydt] %@", text)
-            attempt(candidates, index: index + 1, lastError: text, completion: completion)
-            return
+        let params = NWParameters.tcp
+        // iOS 上默认会带上 peer-to-peer(AWDL) 网卡，正是 EINVAL 的高发原因
+        params.includePeerToPeer = false
+        let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(a.host), port: nwPort)
+
+        var listener: NWListener
+        if a.endpointOnParams {
+            params.requiredLocalEndpoint = endpoint
+            do {
+                listener = try NWListener(using: params, on: nwPort)
+            } catch {
+                let text = "NWListener \(a.host):\(a.port) 创建失败(params端点)：\(error)"
+                record(text)
+                attemptNetwork(plan, index: index + 1, completion: completion)
+                return
+            }
+        } else {
+            do {
+                listener = try NWListener(using: params, on: nwPort)
+            } catch {
+                let text = "NWListener \(a.host):\(a.port) 创建失败：\(error)"
+                record(text)
+                attemptNetwork(plan, index: index + 1, completion: completion)
+                return
+            }
+            listener.parameters.requiredLocalEndpoint = endpoint
         }
+
         var settled = false
-        // 单个候选端口最多等 5 秒，超时即换下一个（iOS 上 NWListener 可能一直停在 .waiting）
         var timeout: DispatchWorkItem?
         listener.stateUpdateHandler = { [weak self] (state: NWListener.State) in
             guard let self = self else { return }
@@ -86,25 +126,37 @@ final class LocalServer {
                 settled = true
                 timeout?.cancel()
                 listener.stateUpdateHandler = nil
-                self.listener = listener
-                self.port = candidate
-                UserDefaults.standard.set(candidate, forKey: "shydt.port")
                 listener.newConnectionHandler = { conn in self.handle(conn) }
-                completion(.success(candidate))
+                // 自检：确认这个端口真的能服务，再宣布成功
+                var verified = false
+                self.verify(port: a.port) { ok in
+                    guard !verified else { return }
+                    verified = true
+                    if ok {
+                        self.listener = listener
+                        self.port = a.port
+                        UserDefaults.standard.set(a.port, forKey: "shydt.port")
+                        completion(.success(a.port))
+                    } else {
+                        listener.cancel()
+                        self.record("NWListener \(a.host):\(a.port) 起来了但 /__ping 不通")
+                        self.attemptNetwork(plan, index: index + 1, completion: completion)
+                    }
+                }
             case .failed(let error):
                 guard !settled else { return }
                 settled = true
                 timeout?.cancel()
                 listener.stateUpdateHandler = nil
                 listener.cancel()
-                let text = "port \(candidate) 失败：\(error)"
-                NSLog("[shydt] %@", text)
-                self.attempt(candidates, index: index + 1, lastError: text, completion: completion)
+                let text = "NWListener \(a.host):\(a.port) 失败：\(error)"
+                self.record(text)
+                self.attemptNetwork(plan, index: index + 1, completion: completion)
             case .cancelled:
                 if !settled {
                     settled = true
                     timeout?.cancel()
-                    self.attempt(candidates, index: index + 1, lastError: lastError, completion: completion)
+                    self.attemptNetwork(plan, index: index + 1, completion: completion)
                 }
             default:
                 break
@@ -116,17 +168,95 @@ final class LocalServer {
             settled = true
             listener.stateUpdateHandler = nil
             listener.cancel()
-            let text = "port \(candidate) 等待超时"
-            NSLog("[shydt] %@", text)
-            self?.attempt(candidates, index: index + 1, lastError: text, completion: completion)
+            let text = "NWListener \(a.host):\(a.port) 等待超时"
+            self?.record(text)
+            self?.attemptNetwork(plan, index: index + 1, completion: completion)
         }
         timeout = work
-        queue.asyncAfter(deadline: .now() + 5, execute: work)
+        queue.asyncAfter(deadline: .now() + 2, execute: work)
+    }
+
+    // MARK: - POSIX socket 兜底实现（完全不依赖 Network.framework）
+
+    private func attemptRaw(index: Int, completion: @escaping (Result<Int, Error>) -> Void) {
+        guard index < portCandidates.count else {
+            let detail = failures.suffix(8).joined(separator: " | ")
+            let text = detail.isEmpty ? "无法启动本地服务" : detail
+            completion(.failure(NSError(domain: "shydt.server", code: -1,
+                                       userInfo: [NSLocalizedDescriptionKey: text])))
+            return
+        }
+        let p = portCandidates[index]
+        let server = RawServer { [weak self] fd in self?.handleRaw(fd) }
+        switch server.start(port: p) {
+        case .success:
+            verify(port: p) { [weak self] ok in
+                guard let self = self else { return }
+                if ok {
+                    self.rawServer = server
+                    self.port = p
+                    UserDefaults.standard.set(p, forKey: "shydt.port")
+                    self.record("POSIX socket 已监听 127.0.0.1:\(p)")
+                    completion(.success(p))
+                } else {
+                    server.stop()
+                    self.record("POSIX socket \(p) 起来了但 /__ping 不通")
+                    self.attemptRaw(index: index + 1, completion: completion)
+                }
+            }
+        case .failure(let err):
+            record("POSIX socket \(p) 失败：\(err)")
+            attemptRaw(index: index + 1, completion: completion)
+        }
+    }
+
+    /// 自检：向刚绑定的端口发一次 /__ping，确认真的能应答
+    private func verify(port: Int, completion: @escaping (Bool) -> Void) {
+        guard let url = URL(string: "http://127.0.0.1:\(port)/__ping") else {
+            completion(false)
+            return
+        }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 4
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        var finished = false
+        let task = URLSession.shared.dataTask(with: req) { data, _, _ in
+            guard !finished else { return }
+            finished = true
+            let ok: Bool
+            if let d = data, let s = String(data: d, encoding: .utf8) {
+                ok = (s == "ok")
+            } else {
+                ok = false
+            }
+            completion(ok)
+        }
+        task.resume()
+        queue.asyncAfter(deadline: .now() + 5) {
+            if !finished {
+                finished = true
+                task.cancel()
+                completion(false)
+            }
+        }
     }
 
     func stop() {
         listener?.cancel()
         listener = nil
+        rawServer?.stop()
+        rawServer = nil
+        rawLock.lock()
+        rawHandlers.removeAll()
+        rawLock.unlock()
+    }
+
+    private func record(_ text: String) {
+        NSLog("[shydt] %@", text)
+        failures.append(text)
+        if failures.count > 24 {
+            failures.removeFirst(failures.count - 24)
+        }
     }
 
     // MARK: - 连接处理
@@ -139,6 +269,24 @@ final class LocalServer {
 
     fileprivate func release(_ conn: NWConnection) {
         handlers.removeValue(forKey: ObjectIdentifier(conn))
+    }
+
+    private func handleRaw(_ fd: Int32) {
+        let handler = RawConnHandler(fd: fd, server: self)
+        rawLock.lock()
+        rawHandlers[fd] = handler
+        rawLock.unlock()
+        handler.start()
+    }
+
+    fileprivate func releaseRaw(_ handler: RawConnHandler) {
+        rawLock.lock()
+        var keep: [Int32: RawConnHandler] = [:]
+        for (key, value) in rawHandlers {
+            if value !== handler { keep[key] = value }
+        }
+        rawHandlers = keep
+        rawLock.unlock()
     }
 
     /// 单条 HTTP 连接：解析请求 -> 响应 -> 长连接下继续读下一个请求
@@ -163,14 +311,165 @@ final class LocalServer {
                 if let d = data, !d.isEmpty { self.buffer.append(d) }
                 if let (req, consumed) = self.server.parse(self.buffer) {
                     self.buffer.removeFirst(consumed)
-                    self.server.dispatch(req, conn: self.conn) { [weak self] keepAlive in
+                    self.server.dispatch(req, sender: { [weak self] payload, cb in
+                        guard let self = self else { cb(); return }
+                        self.conn.send(content: payload, completion: .contentProcessed { _ in cb() })
+                    }, done: { [weak self] keepAlive in
                         guard let self = self else { return }
                         if keepAlive { self.readMore() } else { self.server.release(self.conn); self.conn.cancel() }
-                    }
+                    })
                     return
                 }
                 if isComplete || error != nil { self.server.release(self.conn); self.conn.cancel(); return }
                 self.readMore()
+            }
+        }
+    }
+
+    /// POSIX socket 的单连接处理器
+    private final class RawConnHandler {
+        private let fd: Int32
+        private let queue: DispatchQueue
+        private weak var server: LocalServer?
+        private var source: DispatchSourceRead?
+        private var buffer = Data()
+        private var closed = false
+
+        init(fd: Int32, server: LocalServer) {
+            self.fd = fd
+            self.server = server
+            self.queue = DispatchQueue(label: "shydt.raw.conn.\(fd)")
+        }
+
+        func start() {
+            let src = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
+            src.setEventHandler { [weak self] in self?.readMore() }
+            let fdLocal = fd
+            src.setCancelHandler { _ = close(fdLocal) }
+            source = src
+            src.resume()
+        }
+
+        func close() {
+            guard !closed else { return }
+            closed = true
+            source?.cancel()
+            source = nil
+            server?.releaseRaw(self)
+        }
+
+        private func readMore() {
+            var chunk = [UInt8](repeating: 0, count: 32 * 1024)
+            let n = chunk.withUnsafeMutableBytes { buf -> Int in
+                recv(fd, buf.baseAddress, buf.count, Int32(0))
+            }
+            if n > 0 {
+                buffer.append(contentsOf: chunk[0..<n])
+                guard let server = server else { close(); return }
+                if let (req, consumed) = server.parse(buffer) {
+                    buffer.removeFirst(consumed)
+                    server.dispatch(req, sender: { [weak self] payload, cb in
+                        self?.sendAll(payload) { cb() }
+                    }, done: { [weak self] keepAlive in
+                        guard let self = self else { return }
+                        if keepAlive { self.readMore() } else { self.close() }
+                    })
+                }
+                return
+            }
+            if n == 0 { close(); return }
+            let e = errno
+            if e == EAGAIN || e == EWOULDBLOCK { return }
+            close()
+        }
+
+        private func sendAll(_ data: Data, completion: @escaping () -> Void) {
+            guard !data.isEmpty else { completion(); return }
+            let bytes = [UInt8](data)
+            bytes.withUnsafeBufferPointer { ptr in
+                guard let base = ptr.baseAddress else { completion(); return }
+                var sent = 0
+                while sent < ptr.count {
+                    let n = send(fd, base.advanced(by: sent), ptr.count - sent, Int32(0))
+                    if n <= 0 { break }
+                    sent += n
+                }
+                completion()
+            }
+        }
+    }
+
+    /// 极简 BSD socket 监听器：只做 bind/listen/accept，HTTP 解析复用上面的实现
+    private final class RawServer {
+        private let queue = DispatchQueue(label: "shydt.raw.accept")
+        private var source: DispatchSourceRead?
+        private var listenFD: Int32 = -1
+        private let onAccept: (Int32) -> Void
+
+        init(onAccept: @escaping (Int32) -> Void) {
+            self.onAccept = onAccept
+        }
+
+        func start(port: Int) -> Result<Void, String> {
+            // 客户端提前断开时 send 会触发 SIGPIPE，直接把 App 打死
+            _ = signal(SIGPIPE, SIG_IGN)
+
+            let fd = socket(AF_INET, Int32(1), Int32(0))   // SOCK_STREAM
+            guard fd >= 0 else {
+                return .failure("socket 失败 errno=\(errno)")
+            }
+            var yes: Int32 = 1
+            setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, socklen_t(MemoryLayout<Int32>.size))
+
+            var addr = sockaddr_in()
+            addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            addr.sin_family = sa_family_t(AF_INET)
+            addr.sin_port = in_port_t(UInt16(port)).bigEndian
+            addr.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+
+            let bindResult = withUnsafePointer(to: &addr) { ptr -> Int32 in
+                ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa -> Int32 in
+                    bind(fd, sa, socklen_t(MemoryLayout<sockaddr_in>.size))
+                }
+            }
+            guard bindResult == 0 else {
+                let e = errno
+                _ = close(fd)
+                if e == EADDRINUSE { return .failure("bind 失败：端口被占用") }
+                return .failure("bind 失败 errno=\(e)")
+            }
+            guard listen(fd, Int32(32)) == 0 else {
+                let e = errno
+                _ = close(fd)
+                return .failure("listen 失败 errno=\(e)")
+            }
+            listenFD = fd
+
+            let src = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
+            src.setEventHandler { [weak self] in self?.acceptOne() }
+            src.setCancelHandler { _ = close(fd) }
+            source = src
+            src.resume()
+            return .success(())
+        }
+
+        func stop() {
+            source?.cancel()
+            source = nil
+        }
+
+        private func acceptOne() {
+            var addr = sockaddr_storage()
+            var len = socklen_t(MemoryLayout<sockaddr_storage>.size)
+            let client = withUnsafeMutablePointer(to: &addr) { p -> Int32 in
+                p.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa -> Int32 in
+                    withUnsafeMutablePointer(to: &len) { lp -> Int32 in
+                        accept(listenFD, sa, lp)
+                    }
+                }
+            }
+            if client >= 0 {
+                onAccept(client)
             }
         }
     }
@@ -212,19 +511,24 @@ final class LocalServer {
         return (req, headerEnd + contentLength)
     }
 
-    private func dispatch(_ req: Request, conn: NWConnection, done: @escaping (Bool) -> Void) {
+    private func dispatch(_ req: Request,
+                          sender: @escaping (Data, @escaping () -> Void) -> Void,
+                          done: @escaping (Bool) -> Void) {
+        let finish: (Response) -> Void = { resp in
+            let (payload, keepAlive) = self.encode(resp, request: req)
+            sender(payload) { done(keepAlive) }
+        }
         if req.path == "/__proxy" {
-            proxy(req) { resp in self.write(resp, to: conn, request: req, done: done) }
+            proxy(req, completion: finish)
             return
         }
-        let resp = route(req)
-        write(resp, to: conn, request: req, done: done)
+        finish(route(req))
     }
 
-    private func write(_ resp: Response, to conn: NWConnection, request req: Request, done: @escaping (Bool) -> Void) {
+    private func encode(_ resp: Response, request req: Request) -> (Data, Bool) {
         var headers = resp.headers
-        headers["Content-Length"] = String(resp.body.count)
         let keepAlive = (req.headers["connection"]?.lowercased() != "close")
+        headers["Content-Length"] = String(resp.body.count)
         headers["Connection"] = keepAlive ? "keep-alive" : "close"
         headers["Access-Control-Allow-Origin"] = "*"
         headers["Cache-Control"] = "no-store"
@@ -233,7 +537,7 @@ final class LocalServer {
         head += "\r\n"
         var out = Data(head.utf8)
         out.append(resp.body)
-        conn.send(content: out, completion: .contentProcessed { _ in done(keepAlive) })
+        return (out, keepAlive)
     }
 
     // MARK: - 路由
@@ -269,8 +573,6 @@ final class LocalServer {
             return text(store.clear(name: name) ? "1" : "0")
         case "readall_start":
             store.readAllStart(name: name)
-            return text("1")
-        case "readall_chunk":
             return text(store.readAllChunk(name: name))
         default:
             return text("bad action", status: 400)
