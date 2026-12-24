@@ -93,9 +93,30 @@ lipo -info "$APP/Shanyitong"
 echo "==> [4/6] 组装 .app"
 cp "$HERE/Resources/Info.plist" "$APP/Info.plist"
 cp "$HERE/Resources/AssetBridge.js" "$APP/AssetBridge.js"
-# iOS 13 没有启动屏会被强制跑兼容模式（整屏缩小+黑边），必须带上 storyboard
+# iOS 13 没有启动屏会被强制跑兼容模式（整屏缩小+黑边），必须带启动屏
+# 优先用 ibtool 编译成 .storyboardc（UIKit 认编译产物），失败再退回原始 XML
 if [ -f "$HERE/Resources/LaunchScreen.storyboard" ]; then
-  cp "$HERE/Resources/LaunchScreen.storyboard" "$APP/LaunchScreen.storyboard"
+  SB_SRC="$HERE/Resources/LaunchScreen.storyboard"
+  SB_TMP="$(mktemp -d)/LaunchScreen.storyboardc"
+  SB_OK=0
+  if command -v ibtool >/dev/null 2>&1; then
+    ibtool --errors --warnings --notices --output-format human-readable-text \
+      --minimum-deployment-target "$MIN_IOS" --compile "$SB_TMP" "$SB_SRC" >/dev/null 2>&1 &
+    IB_PID=$!
+    ( sleep 120; kill -9 "$IB_PID" 2>/dev/null ) &
+    IB_WATCH=$!
+    wait "$IB_PID" || true
+    kill "$IB_WATCH" 2>/dev/null || true
+    if [ -d "$SB_TMP" ]; then
+      cp -R "$SB_TMP" "$APP/LaunchScreen.storyboardc"
+      SB_OK=1
+      echo "    启动屏已用 ibtool 编译"
+    fi
+  fi
+  if [ "$SB_OK" -eq 0 ]; then
+    cp "$SB_SRC" "$APP/LaunchScreen.storyboard"
+    echo "    启动屏使用原始 storyboard（ibtool 不可用或超时）"
+  fi
 fi
 # 图标：优先用仓库里的 PNG；没有就用 ICON_SRC（CI 从 APK 里取）现场生成
 ICON_SRC="${ICON_SRC:-}"

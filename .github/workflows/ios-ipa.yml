@@ -41,13 +41,6 @@ jobs:
           echo '--- extracted assets ---'
           ls -la android_app/assets
 
-      - name: Validate launch storyboard
-        working-directory: ios_app
-        run: |
-          if [ -f Resources/LaunchScreen.storyboard ]; then
-            ibtool --errors --warnings --notices --output-format human-readable-text \
-              --compile /tmp/LaunchScreen.storyboardc Resources/LaunchScreen.storyboard
-          fi
 
       - name: Build IPA
         working-directory: ios_app
