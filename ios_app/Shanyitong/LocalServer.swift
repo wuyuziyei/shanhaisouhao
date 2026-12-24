@@ -188,25 +188,24 @@ final class LocalServer {
         }
         let p = portCandidates[index]
         let server = RawServer { [weak self] fd in self?.handleRaw(fd) }
-        switch server.start(port: p) {
-        case .success:
-            verify(port: p) { [weak self] ok in
-                guard let self = self else { return }
-                if ok {
-                    self.rawServer = server
-                    self.port = p
-                    UserDefaults.standard.set(p, forKey: "shydt.port")
-                    self.record("POSIX socket 已监听 127.0.0.1:\(p)")
-                    completion(.success(p))
-                } else {
-                    server.stop()
-                    self.record("POSIX socket \(p) 起来了但 /__ping 不通")
-                    self.attemptRaw(index: index + 1, completion: completion)
-                }
-            }
-        case .failure(let err):
+        if let err = server.start(port: p) {
             record("POSIX socket \(p) 失败：\(err)")
             attemptRaw(index: index + 1, completion: completion)
+            return
+        }
+        verify(port: p) { [weak self] ok in
+            guard let self = self else { return }
+            if ok {
+                self.rawServer = server
+                self.port = p
+                UserDefaults.standard.set(p, forKey: "shydt.port")
+                self.record("POSIX socket 已监听 127.0.0.1:\(p)")
+                completion(.success(p))
+            } else {
+                server.stop()
+                self.record("POSIX socket \(p) 起来了但 /__ping 不通")
+                self.attemptRaw(index: index + 1, completion: completion)
+            }
         }
     }
 
@@ -279,7 +278,7 @@ final class LocalServer {
         handler.start()
     }
 
-    fileprivate func releaseRaw(_ handler: RawConnHandler) {
+    private func releaseRaw(_ handler: RawConnHandler) {
         rawLock.lock()
         var keep: [Int32: RawConnHandler] = [:]
         for (key, value) in rawHandlers {
@@ -345,12 +344,12 @@ final class LocalServer {
             let src = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
             src.setEventHandler { [weak self] in self?.readMore() }
             let fdLocal = fd
-            src.setCancelHandler { _ = close(fdLocal) }
+            src.setCancelHandler { _ = Darwin.close(fdLocal) }
             source = src
             src.resume()
         }
 
-        func close() {
+        func closeConn() {
             guard !closed else { return }
             closed = true
             source?.cancel()
@@ -365,22 +364,22 @@ final class LocalServer {
             }
             if n > 0 {
                 buffer.append(contentsOf: chunk[0..<n])
-                guard let server = server else { close(); return }
+                guard let server = server else { closeConn(); return }
                 if let (req, consumed) = server.parse(buffer) {
                     buffer.removeFirst(consumed)
                     server.dispatch(req, sender: { [weak self] payload, cb in
                         self?.sendAll(payload) { cb() }
                     }, done: { [weak self] keepAlive in
                         guard let self = self else { return }
-                        if keepAlive { self.readMore() } else { self.close() }
+                        if keepAlive { self.readMore() } else { self.closeConn() }
                     })
                 }
                 return
             }
-            if n == 0 { close(); return }
+            if n == 0 { closeConn(); return }
             let e = errno
             if e == EAGAIN || e == EWOULDBLOCK { return }
-            close()
+            closeConn()
         }
 
         private func sendAll(_ data: Data, completion: @escaping () -> Void) {
@@ -410,13 +409,14 @@ final class LocalServer {
             self.onAccept = onAccept
         }
 
-        func start(port: Int) -> Result<Void, String> {
+        /// 返回 nil 表示监听成功；返回字符串表示失败原因
+        func start(port: Int) -> String? {
             // 客户端提前断开时 send 会触发 SIGPIPE，直接把 App 打死
             _ = signal(SIGPIPE, SIG_IGN)
 
             let fd = socket(AF_INET, Int32(1), Int32(0))   // SOCK_STREAM
             guard fd >= 0 else {
-                return .failure("socket 失败 errno=\(errno)")
+                return "socket 失败 errno=\(errno)"
             }
             var yes: Int32 = 1
             setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, socklen_t(MemoryLayout<Int32>.size))
@@ -434,23 +434,23 @@ final class LocalServer {
             }
             guard bindResult == 0 else {
                 let e = errno
-                _ = close(fd)
-                if e == EADDRINUSE { return .failure("bind 失败：端口被占用") }
-                return .failure("bind 失败 errno=\(e)")
+                _ = Darwin.close(fd)
+                if e == EADDRINUSE { return "bind 失败：端口被占用" }
+                return "bind 失败 errno=\(e)"
             }
             guard listen(fd, Int32(32)) == 0 else {
                 let e = errno
-                _ = close(fd)
-                return .failure("listen 失败 errno=\(e)")
+                _ = Darwin.close(fd)
+                return "listen 失败 errno=\(e)"
             }
             listenFD = fd
 
             let src = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
             src.setEventHandler { [weak self] in self?.acceptOne() }
-            src.setCancelHandler { _ = close(fd) }
+            src.setCancelHandler { _ = Darwin.close(fd) }
             source = src
             src.resume()
-            return .success(())
+            return nil
         }
 
         func stop() {
