@@ -18,6 +18,23 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>16.0</string>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>iPhoneOS</string>
+	</array>
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
+		<integer>2</integer>
+	</array>
+	<key>DTPlatformName</key>
+	<string>iphoneos</string>
+	<key>DTSDKName</key>
+	<string>iphoneos18.5</string>
+	<key>DTPlatformVersion</key>
+	<string>18.5</string>
+	<key>BuildProductType</key>
+	<string>Application</string>
 	<key>CFBundleVersion</key>
 	<string>160</string>
 	<key>LSRequiresIPhoneOS</key>
