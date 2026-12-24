@@ -23,8 +23,10 @@ PROFILE="${PROFILE:-}"
 WEB_SRC="${SHYDT_WEB_DIR:-$ROOT/android_app/assets}"
 BUILD_DIR="$HERE/build"
 APP_NAME="山海一点通"
-APP="$BUILD_DIR/$APP_NAME.app"
-IPA="$BUILD_DIR/${APP_NAME}_v${VERSION_NAME}.ipa"
+# .app 目录名必须是 ASCII：macOS 的 zip 不置 UTF-8 标志位，Windows 侧按 GBK 解码会变乱码
+BUNDLE_DIR="Shanyitong"
+APP="$BUILD_DIR/$BUNDLE_DIR.app"
+IPA="$BUILD_DIR/${BUNDLE_DIR}_v${VERSION_NAME}.ipa"
 
 echo "==> 项目根目录 : $ROOT"
 echo "==> 前端资源   : $WEB_SRC"
@@ -69,7 +71,7 @@ compile_swift
 # 新版 Xcode 已移除 -static-stdlib。先用 otool 看二进制是否真的依赖 Swift 运行时 dylib，
 # 需要的话把运行时内嵌到 App/Frameworks 并逐个签名，否则真机上启动即崩
 NEEDS_RUNTIME=0
-if otool -L "$APP/Shanyitong" 2>/dev/null | grep -q "libswift"; then
+if otool -L "$APP/Shanyitong" 2>/dev/null | grep -q "@rpath/libswift"; then
   NEEDS_RUNTIME=1
 fi
 if [ "$NEEDS_RUNTIME" -eq 1 ]; then
