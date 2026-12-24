@@ -17,7 +17,7 @@ ROOT="$(cd "$HERE/.." && pwd)"
 VERSION_NAME="${VERSION_NAME:-16.0}"
 VERSION_CODE="${VERSION_CODE:-160}"
 BUNDLE_ID="${BUNDLE_ID:-com.wb.wxs.shanyitong}"
-MIN_IOS="${MIN_IOS:-14.0}"
+MIN_IOS="${MIN_IOS:-13.0}"
 SIGN_IDENTITY="${SIGN_IDENTITY:-}"
 PROFILE="${PROFILE:-}"
 WEB_SRC="${SHYDT_WEB_DIR:-$ROOT/android_app/assets}"
@@ -49,19 +49,36 @@ rm -rf "$BUILD_DIR"
 mkdir -p "$APP"
 
 echo "==> [3/6] 编译 Swift 源码"
-"$SWIFTC" \
-  -sdk "$SDK_PATH" \
-  -target "arm64-apple-ios$MIN_IOS" \
-  -swift-version 5 \
-  -O -wmo \
-  -o "$APP/Shanyitong" \
-  "$HERE"/Shanyitong/*.swift \
-  -framework UIKit \
-  -framework WebKit \
-  -framework Network \
-  -framework Foundation \
-  -framework Photos \
-  -framework PhotosUI
+compile_swift() {
+  "$SWIFTC" \
+    -sdk "$SDK_PATH" \
+    -target "arm64-apple-ios$MIN_IOS" \
+    -swift-version 5 \
+    -O -wmo \
+    "$@" \
+    -o "$APP/Shanyitong" \
+    "$HERE"/Shanyitong/*.swift \
+    -framework UIKit \
+    -framework WebKit \
+    -framework Network \
+    -framework Foundation
+}
+
+# iOS 设备不自带 Swift 运行时，必须静态链接，否则启动即报 libswiftCore.dylib 缺失
+if ! compile_swift -static-stdlib; then
+  echo "    静态 Swift 运行时链接失败，改为动态链接并把运行时内嵌进 App"
+  compile_swift
+  mkdir -p "$APP/Frameworks"
+  for lib in /usr/lib/swift/iphoneos/libswift*.dylib; do
+    [ -e "$lib" ] || continue
+    cp "$lib" "$APP/Frameworks/"
+  done
+  for lib in "$APP"/Frameworks/libswift*.dylib; do
+    [ -e "$lib" ] || continue
+    codesign --force --sign - "$lib"
+  done
+fi
+lipo -info "$APP/Shanyitong"
 
 echo "==> [4/6] 组装 .app"
 cp "$HERE/Resources/Info.plist" "$APP/Info.plist"
