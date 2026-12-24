@@ -66,28 +66,43 @@ compile_swift() {
 
 compile_swift
 
-# 新版 Xcode 已移除 -static-stdlib，而 iOS 设备不自带 Swift 运行时，
-# 必须把工具链里的运行时 dylib 内嵌到 App/Frameworks 并逐个签名，否则启动即崩
-RUNTIME_CANDIDATES="$(dirname "$(dirname "$SWIFTC")")/lib/swift/iphoneos"
-RUNTIME_CANDIDATES="$RUNTIME_CANDIDATES /usr/lib/swift/iphoneos $(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos"
-mkdir -p "$APP/Frameworks"
-RUNTIME_FOUND=""
-for d in $RUNTIME_CANDIDATES; do
-  if ls "$d"/libswift*.dylib >/dev/null 2>&1; then
-    cp "$d"/libswift*.dylib "$APP/Frameworks/"
-    RUNTIME_FOUND="$d"
-    break
-  fi
-done
-if [ -z "$RUNTIME_FOUND" ]; then
-  echo "!! 找不到 Swift 运行时 dylib，App 启动会失败" >&2
-  exit 1
+# 新版 Xcode 已移除 -static-stdlib。先用 otool 看二进制是否真的依赖 Swift 运行时 dylib，
+# 需要的话把运行时内嵌到 App/Frameworks 并逐个签名，否则真机上启动即崩
+NEEDS_RUNTIME=0
+if otool -L "$APP/Shanyitong" 2>/dev/null | grep -q "libswift"; then
+  NEEDS_RUNTIME=1
 fi
-echo "    已内嵌 Swift 运行时：$RUNTIME_FOUND"
-for lib in "$APP"/Frameworks/libswift*.dylib; do
-  [ -e "$lib" ] || continue
-  codesign --force --sign - "$lib"
-done
+if [ "$NEEDS_RUNTIME" -eq 1 ]; then
+  echo "    二进制依赖 Swift 运行时，开始内嵌"
+  mkdir -p "$APP/Frameworks"
+  RUNTIME_CANDIDATES="$SDK_PATH/usr/lib/swift/iphoneos $(dirname "$(dirname "$SWIFTC")")/lib/swift/iphoneos /usr/lib/swift/iphoneos"
+  RUNTIME_FOUND=""
+  for d in $RUNTIME_CANDIDATES; do
+    if [ -d "$d" ] && ls "$d"/libswift*.dylib >/dev/null 2>&1; then
+      cp "$d"/libswift*.dylib "$APP/Frameworks/"
+      RUNTIME_FOUND="$d"
+      break
+    fi
+  done
+  if [ -z "$RUNTIME_FOUND" ]; then
+    echo "    候选目录未命中，扩大搜索范围"
+    FOUND="$(find "$(xcode-select -p)/Toolchains" "$(xcode-select -p)/Platforms/iPhoneOS.platform" -name "libswift*.dylib" -type f 2>/dev/null | grep -i iphoneos | head -80)"
+    for f in $FOUND; do cp "$f" "$APP/Frameworks/"; done
+    if [ -n "$FOUND" ]; then RUNTIME_FOUND="deep-search"; fi
+  fi
+  if [ -z "$RUNTIME_FOUND" ]; then
+    echo "!! 找不到 Swift 运行时 dylib，App 启动会失败" >&2
+    otool -L "$APP/Shanyitong" >&2 || true
+    exit 1
+  fi
+  echo "    已内嵌 Swift 运行时：$RUNTIME_FOUND"
+  for lib in "$APP"/Frameworks/libswift*.dylib; do
+    [ -e "$lib" ] || continue
+    codesign --force --sign - "$lib"
+  done
+else
+  echo "    Swift 运行时已静态链接，无需内嵌"
+fi
 lipo -info "$APP/Shanyitong"
 
 echo "==> [4/6] 组装 .app"

@@ -26,6 +26,8 @@ final class LocalServer {
     private let queue = DispatchQueue(label: "shydt.server", qos: .userInitiated)
     private var listener: NWListener?
     private(set) var port: Int = 0
+    /// 保持活跃连接处理器不被释放（否则连接会立刻断开）
+    private var handlers: [ObjectIdentifier: ConnHandler] = [:]
 
     init(root: URL, store: LocalStore, http: HTTPClient) {
         self.root = root
@@ -87,7 +89,13 @@ final class LocalServer {
     // MARK: - 连接处理
 
     private func handle(_ conn: NWConnection) {
-        ConnHandler(conn: conn, server: self).start()
+        let handler = ConnHandler(conn: conn, server: self)
+        handlers[ObjectIdentifier(conn)] = handler
+        handler.start()
+    }
+
+    fileprivate func release(_ conn: NWConnection) {
+        handlers.removeValue(forKey: ObjectIdentifier(conn))
     }
 
     /// 单条 HTTP 连接：解析请求 -> 响应 -> 长连接下继续读下一个请求
@@ -114,11 +122,11 @@ final class LocalServer {
                     self.buffer.removeFirst(consumed)
                     self.server.dispatch(req, conn: self.conn) { [weak self] keepAlive in
                         guard let self = self else { return }
-                        if keepAlive { self.readMore() } else { self.conn.cancel() }
+                        if keepAlive { self.readMore() } else { self.server.release(self.conn); self.conn.cancel() }
                     }
                     return
                 }
-                if isComplete || error != nil { self.conn.cancel(); return }
+                if isComplete || error != nil { self.server.release(self.conn); self.conn.cancel(); return }
                 self.readMore()
             }
         }
