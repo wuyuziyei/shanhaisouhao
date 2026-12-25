@@ -86,7 +86,7 @@ private func shydtImageBase() -> UInt64 {
     var info = Dl_info()
     let anchor = withUnsafePointer(to: &shydtAnchorByte) { UnsafeRawPointer($0) }
     if dladdr(anchor, &info) != 0, let base = info.dli_fbase {
-        return UInt(bitPattern: base)
+        return UInt64(bitPattern: base)
     }
     return 0
 }

@@ -185,7 +185,12 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
         generation += 1
         stage = "auth"
         webView.customUserAgent = AppInfo.desktopUA
-        webView.load(URLRequest(url: URL(string: url)!))
+        // 不要用强制解包：URL 构造失败会直接 fatalError 把 App 打死
+        guard let authURL = URL(string: url) else {
+            setStatus("授权地址异常，请点刷新重试")
+            return
+        }
+        webView.load(URLRequest(url: authURL))
     }
 
     private func loadURL(_ urlString: String) {
