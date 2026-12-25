@@ -9,11 +9,11 @@ import Network
 ///  2) /__proxy  —— 原生代发跨域请求，绕开 WKWebView 的 CORS 限制
 ///  3) /__store  —— 本地账号库 / 结果缓存的文件读写（同步 XHR 调用，不受 localStorage 容量限制）
 ///
-/// iOS 13.6.1 真机实测：`NWListener(using: .tcp, on: port)`（只给端口、不给 host）
-/// 会直接以 POSIXErrorCode: Invalid argument 失败（换任何端口号都一样）。
-/// 因此这里改成三级策略：
-///   A. 显式绑定回环地址 127.0.0.1（requiredLocalEndpoint）并关闭 peer-to-peer
-///   B. 仍然失败则退回纯 BSD socket 实现，完全不依赖 Network.framework
+/// iOS 13.6.1 真机实测：`NWListener` 无论哪种写法（仅端口 / 端点+端口 / 仅端点）
+/// 都直接以 POSIXErrorCode: Invalid argument 失败（换任何端口号都一样）。
+/// 因此 r20 起把 BSD socket 提为主路径，Network.framework 降为兜底：
+///   A. 主路径：纯 BSD socket（bind 127.0.0.1 + listen），完全不依赖 Network.framework
+///   B. 兜底：NWListener 显式绑定回环地址（requiredLocalEndpoint）并关闭 peer-to-peer
 ///   C. 每个候选端口都做一次 /__ping 自检，只有真能服务才宣布启动成功
 final class LocalServer {
     struct Request {
@@ -76,21 +76,28 @@ final class LocalServer {
         for _ in 0..<3 { ports.append(Int.random(in: 49152...65535)) }
         portCandidates = ports
 
+        // 主路径：BSD socket。iOS 13.6.1 真机实测 NWListener 三种写法全部 EINVAL，
+        // 所以先跑 POSIX；POSIX 全失败才退回 Network.framework。
+        attemptRaw(index: 0, completion: completion)
+    }
+
+    /// Network.framework 的候选计划（只作兜底，只保留官方「仅 requiredLocalEndpoint」写法）
+    private func networkPlan() -> [Attempt] {
         var plan: [Attempt] = []
-        let modes: [ListenerMode] = [.endpointOnly, .endpointAndPort, .plainPort]
-        for p in ports {
-            for m in modes {
-                plan.append(Attempt(host: "127.0.0.1", port: p, mode: m))
-            }
+        for p in portCandidates.prefix(3) {
+            plan.append(Attempt(host: "127.0.0.1", port: p, mode: .endpointOnly))
         }
-        attemptNetwork(plan, index: 0, completion: completion)
+        return plan
     }
 
     private func attemptNetwork(_ plan: [Attempt], index: Int,
                                completion: @escaping (Result<Int, Error>) -> Void) {
         guard index < plan.count else {
-            record("NWListener 全部候选失败，改用 POSIX socket")
-            attemptRaw(index: 0, completion: completion)
+            record("NWListener 全部候选失败，本地服务无法启动")
+            let detail = failures.suffix(8).joined(separator: " | ")
+            let text = detail.isEmpty ? "无法启动本地服务" : detail
+            completion(.failure(NSError(domain: "shydt.server", code: -1,
+                                       userInfo: [NSLocalizedDescriptionKey: text])))
             return
         }
         let a = plan[index]
@@ -201,10 +208,8 @@ final class LocalServer {
 
     private func attemptRaw(index: Int, completion: @escaping (Result<Int, Error>) -> Void) {
         guard index < portCandidates.count else {
-            let detail = failures.suffix(8).joined(separator: " | ")
-            let text = detail.isEmpty ? "无法启动本地服务" : detail
-            completion(.failure(NSError(domain: "shydt.server", code: -1,
-                                       userInfo: [NSLocalizedDescriptionKey: text])))
+            record("POSIX socket 全部候选失败，改用 NWListener 兜底")
+            attemptNetwork(networkPlan(), index: 0, completion: completion)
             return
         }
         let p = portCandidates[index]
@@ -331,7 +336,7 @@ final class LocalServer {
                 guard let self = self else { return }
                 if let d = data, !d.isEmpty { self.buffer.append(d) }
                 if let (req, consumed) = self.server.parse(self.buffer) {
-                    self.buffer.removeFirst(consumed)
+                    self.buffer = self.server.drain(self.buffer, consumed: consumed)
                     self.server.dispatch(req, sender: { [weak self] payload, cb in
                         guard let self = self else { cb(); return }
                         self.conn.send(content: payload, completion: .contentProcessed { _ in cb() })
@@ -388,7 +393,7 @@ final class LocalServer {
                 buffer.append(contentsOf: chunk[0..<n])
                 guard let server = server else { closeConn(); return }
                 if let (req, consumed) = server.parse(buffer) {
-                    buffer.removeFirst(consumed)
+                    buffer = server.drain(buffer, consumed: consumed)
                     server.dispatch(req, sender: { [weak self] payload, cb in
                         self?.sendAll(payload) { cb() }
                     }, done: { [weak self] keepAlive in
@@ -501,7 +506,7 @@ final class LocalServer {
         let sep = Data("\r\n\r\n".utf8)
         guard let range = data.range(of: sep) else { return nil }
         let headerEnd = range.upperBound
-        let headerData = data.subdata(in: 0..<range.lowerBound)
+        let headerData = data.subdata(in: data.startIndex..<range.lowerBound)
         guard let headerText = String(data: headerData, encoding: .utf8) else { return nil }
         var lines = headerText.components(separatedBy: "\r\n")
         guard !lines.isEmpty else { return nil }
@@ -528,9 +533,22 @@ final class LocalServer {
             req.headers[key] = value
         }
         let contentLength = Int(req.headers["content-length"] ?? "0") ?? 0
-        guard data.count >= headerEnd + contentLength else { return nil }
-        req.body = data.subdata(in: headerEnd..<(headerEnd + contentLength))
-        return (req, headerEnd + contentLength)
+        let bodyEnd = headerEnd + contentLength
+        guard data.endIndex >= bodyEnd else { return nil }
+        req.body = data.subdata(in: headerEnd..<bodyEnd)
+        // consumed 必须是「相对 startIndex 的元素个数」，不能是绝对下标：
+        // buffer.removeFirst 之后 Data 的 startIndex 会前移，绝对下标会让
+        // 同一 keep-alive 连接上的第二个请求越界崩溃（iOS 13.6.1 实测 SIGTRAP）。
+        return (req, bodyEnd - data.startIndex)
+    }
+
+    /// 从缓冲区里去掉已消费的字节，并把 startIndex 归零，避免 Data 索引漂移累积
+    private func drain(_ buffer: Data, consumed: Int) -> Data {
+        guard consumed > 0 else { return buffer }
+        var rest = Data()
+        rest.reserveCapacity(buffer.count - consumed)
+        rest.append(contentsOf: buffer.dropFirst(consumed))
+        return rest
     }
 
     private func dispatch(_ req: Request,

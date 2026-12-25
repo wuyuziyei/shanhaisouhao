@@ -111,11 +111,14 @@ final class LocalStore {
 
     /// 按 UTF-8 解码，末尾不完整的多字节序列留到下一块
     static func decodeUTF8(_ data: Data) -> (String, Data) {
-        var cut = data.count
-        var i = data.count - 1
+        // 相对下标：Data 切片的下标空间可能不从 0 开始
+        let base = data.startIndex
+        let count = data.count
+        var cut = count
+        var i = count - 1
         var scanned = 0
         while i >= 0 && scanned < 4 {
-            let b = data[i]
+            let b = data[base + i]
             if b & 0xC0 == 0x80 {
                 i -= 1
                 scanned += 1
@@ -126,11 +129,11 @@ final class LocalStore {
             else if b & 0xE0 == 0xC0 { need = 2 }
             else if b & 0xF0 == 0xE0 { need = 3 }
             else { need = 4 }
-            if data.count - i < need { cut = i }
+            if count - i < need { cut = i }
             break
         }
         let text = String(decoding: data.prefix(cut), as: UTF8.self)
-        let rest = Data(data.suffix(data.count - cut))
+        let rest = Data(data.suffix(count - cut))
         return (text, rest)
     }
 }

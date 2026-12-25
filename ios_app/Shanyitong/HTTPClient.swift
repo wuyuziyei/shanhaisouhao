@@ -54,7 +54,8 @@ final class HTTPClient {
                 if let key = k as? String, let value = v as? String { headers[key] = value }
             }
             var body = data ?? Data()
-            if body.count > 2, body[0] == 0x1f, body[1] == 0x8b, let decoded = Gzip.decode(body) {
+            if body.count > 2, body[body.startIndex] == 0x1f,
+               body[body.startIndex + 1] == 0x8b, let decoded = Gzip.decode(body) {
                 body = decoded
             }
             completion(.success(HTTPResult(status: http.statusCode, headers: headers, body: body)))
