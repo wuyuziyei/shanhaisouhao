@@ -21,13 +21,33 @@ enum CrashCatcher {
         signal(SIGFPE, shydtSignalHandler)
     }
 
-    /// 读取并清除上次的崩溃报告；没有则返回 nil
+    /// 读取上次的崩溃报告；**不删文件**。
+    /// 之前读一次就删，导致「报告页自己再崩一次」之后现场永久丢失。
     static func takePendingReport() -> String? {
         let path = shydtCrashPath()
         guard FileManager.default.fileExists(atPath: path) else { return nil }
         let text = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
-        try? FileManager.default.removeItem(atPath: path)
         return text.isEmpty ? nil : text
+    }
+
+    /// 用户选择「忽略并继续启动」：归档一份现场，再清掉待显示的现场
+    static func dismissPendingReport() {
+        let path = shydtCrashPath()
+        guard FileManager.default.fileExists(atPath: path) else { return }
+        let stamp = Int(Date().timeIntervalSince1970)
+        let archive = shydtDocDir() + "/shydt_crash_\(stamp).txt"
+        try? FileManager.default.copyItem(atPath: path, toPath: archive)
+        try? FileManager.default.removeItem(atPath: path)
+    }
+
+    /// 彻底清空所有崩溃现场（报告页上的「清除」按钮用）
+    static func clearAllReports() {
+        try? FileManager.default.removeItem(atPath: shydtCrashPath())
+        let fm = FileManager.default
+        guard let items = try? fm.contentsOfDirectory(atPath: shydtDocDir()) else { return }
+        for name in items where name.hasPrefix("shydt_crash_") && name.hasSuffix(".txt") {
+            try? fm.removeItem(atPath: shydtDocDir() + "/" + name)
+        }
     }
 }
 
@@ -131,7 +151,7 @@ final class CrashReportViewController: UIViewController {
         view.addSubview(tv)
 
         let btn = UIButton(type: .system)
-        btn.setTitle("清除并退出（退出后重新打开 App 即可）", for: .normal)
+        btn.setTitle("忽略并继续启动（现场会归档保留）", for: .normal)
         btn.setTitleColor(UIColor.white, for: .normal)
         btn.backgroundColor = UIColor(red: 0.8, green: 0.22, blue: 0.22, alpha: 1)
         btn.layer.cornerRadius = 8
@@ -139,19 +159,38 @@ final class CrashReportViewController: UIViewController {
         btn.addTarget(self, action: #selector(clearAndExit), for: .touchUpInside)
         view.addSubview(btn)
 
+        let btn2 = UIButton(type: .system)
+        btn2.setTitle("删除全部现场并退出", for: .normal)
+        btn2.setTitleColor(.white, for: .normal)
+        btn2.backgroundColor = UIColor(red: 0.35, gray: 0.35, blue: 0.38, alpha: 1)
+        btn2.layer.cornerRadius = 8
+        btn2.translatesAutoresizingMaskIntoConstraints = false
+        btn2.addTarget(self, action: #selector(purgeAndExit), for: .touchUpInside)
+        view.addSubview(btn2)
+
         NSLayoutConstraint.activate([
             tv.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
-            tv.bottomAnchor.constraint(equalTo: btn.topAnchor, constant: -8),
+            tv.bottomAnchor.constraint(equalTo: btn2.topAnchor, constant: -8),
             tv.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
             tv.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -8),
             btn.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
             btn.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
-            btn.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12),
-            btn.heightAnchor.constraint(equalToConstant: 46)
+            btn.bottomAnchor.constraint(equalTo: btn2.topAnchor, constant: -8),
+            btn.heightAnchor.constraint(equalToConstant: 46),
+            btn2.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
+            btn2.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
+            btn2.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12),
+            btn2.heightAnchor.constraint(equalToConstant: 46)
         ])
     }
 
     @objc private func clearAndExit() {
+        CrashCatcher.dismissPendingReport()
+        exit(0)
+    }
+
+    @objc private func purgeAndExit() {
+        CrashCatcher.clearAllReports()
         exit(0)
     }
 }

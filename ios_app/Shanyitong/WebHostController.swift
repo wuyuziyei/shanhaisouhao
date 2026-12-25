@@ -63,8 +63,12 @@ final class WebHostController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 guard let self = self else { return }
                 switch result {
                 case .success(let port):
-                    let url = URL(string: "http://127.0.0.1:\(port)/index.html")
-                    var request = URLRequest(url: url!)
+                    DiagLog.append("本地服务已启动，端口 \(port)，开始加载 index.html")
+                    guard let url = URL(string: "http://127.0.0.1:\(port)/index.html") else {
+                        self.showFatal("本地地址构造失败")
+                        return
+                    }
+                    var request = URLRequest(url: url)
                     request.cachePolicy = .reloadIgnoringLocalCacheData
                     self.webView.load(request)
                 case .failure(let error):
@@ -101,11 +105,17 @@ final class WebHostController: UIViewController, WKNavigationDelegate, WKUIDeleg
         openInDetailBrowser(url)
     }
 
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        DiagLog.append("首屏加载完成")
+    }
+
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        DiagLog.append("首屏加载失败：\(error.localizedDescription)")
         NSLog("[shydt] provisional load failed: %@", String(describing: error))
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        DiagLog.append("页面加载失败：\(error.localizedDescription)")
         NSLog("[shydt] load failed: %@", String(describing: error))
     }
 

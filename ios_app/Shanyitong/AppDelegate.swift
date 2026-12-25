@@ -7,6 +7,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         CrashCatcher.install()
+        DiagLog.append("App 进程启动")
         let window = UIWindow(frame: UIScreen.main.bounds)
         window.backgroundColor = UIColor(red: 0.043, green: 0.043, blue: 0.059, alpha: 1)
         if let report = CrashCatcher.takePendingReport() {

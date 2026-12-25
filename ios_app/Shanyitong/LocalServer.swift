@@ -68,6 +68,7 @@ final class LocalServer {
     // MARK: - 启动
 
     func start(completion: @escaping (Result<Int, Error>) -> Void) {
+        DiagLog.append("本地服务开始启动")
         failures = []
         var ports: [Int] = []
         let saved = UserDefaults.standard.integer(forKey: "shydt.port")
@@ -226,6 +227,7 @@ final class LocalServer {
                 self.port = p
                 UserDefaults.standard.set(p, forKey: "shydt.port")
                 self.record("POSIX socket 已监听 127.0.0.1:\(p)")
+                DiagLog.append("本地服务就绪，端口 \(p)")
                 completion(.success(p))
             } else {
                 server.stop()
@@ -411,12 +413,14 @@ final class LocalServer {
 
         private func sendAll(_ data: Data, completion: @escaping () -> Void) {
             guard !data.isEmpty else { completion(); return }
-            let bytes = [UInt8](data)
-            bytes.withUnsafeBufferPointer { ptr in
-                guard let base = ptr.baseAddress else { completion(); return }
+            // 直接用 Data 的字节视图发送，避免 [UInt8](data) 再拷一份
+            // （splash.mp4 有几十 MB，多一份拷贝很容易把内存吃穿）
+            data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+                guard let base = raw.baseAddress else { completion(); return }
+                let total = raw.count
                 var sent = 0
-                while sent < ptr.count {
-                    let n = send(fd, base.advanced(by: sent), ptr.count - sent, Int32(0))
+                while sent < total {
+                    let n = send(fd, base.advanced(by: sent), total - sent, Int32(0))
                     if n <= 0 { break }
                     sent += n
                 }
@@ -576,6 +580,7 @@ final class LocalServer {
         for (k, v) in headers { head += "\(k): \(v)\r\n" }
         head += "\r\n"
         var out = Data(head.utf8)
+        out.reserveCapacity(head.utf8.count + resp.body.count)
         out.append(resp.body)
         return (out, keepAlive)
     }
@@ -631,6 +636,9 @@ final class LocalServer {
         var resp = Response()
         resp.headers["Content-Type"] = mimeType(for: url.pathExtension)
         resp.body = data
+        if data.count > 1_000_000 {
+            DiagLog.append("大文件响应：\(rel) \(data.count) 字节")
+        }
         return resp
     }
 

@@ -75,6 +75,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>用于把 QQ 登录二维码保存到相册，方便用 QQ「扫一扫」从相册识别并登录。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
