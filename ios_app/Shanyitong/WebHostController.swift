@@ -238,6 +238,7 @@ final class WebHostController: UIViewController, WKNavigationDelegate, WKUIDeleg
         if let l = body.firstIndex(of: "("), let r = body.lastIndex(of: ")"), l < r {
             body = String(body[body.index(after: l)..<r]).trimmingCharacters(in: .whitespacesAndNewlines)
         }
+        bridgeCallJS("window.__shydtSetDiag && __shydtSetDiag('登录返回 ' + \(jsLiteral(String(body.prefix(300)))))")
         bridgeCallJS("window.WXS_QQ_LOGIN_RESULT && WXS_QQ_LOGIN_RESULT(\(jsLiteral(body)))")
     }
 

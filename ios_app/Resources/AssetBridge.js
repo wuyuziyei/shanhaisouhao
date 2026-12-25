@@ -209,12 +209,82 @@
     stop: function () { post('notify.stop', []); }
   };
 
-  /* ---------------- AndroidMD5（复用 app.js 自带的 md5 实现） ---------------- */
+  /* ---------------- AndroidMD5 ----------------
+   * app.js 里自带的那份 md5() 算错了：F 值是在寄存器轮转之后才求的，
+   * 用了错位的 B/C/D，导致每个结果都不对（md5("abc") 得 64f48ab2…）。
+   * Android 端走的是原生 Java MD5，所以只有 iOS 会算错；
+   * 接口签名 sign 对不上 → 服务端判定「登录态无效或接口数据为空」。
+   * 下面这份是按 RFC 1321 写的正确实现（F 先算、再轮转），
+   * 已用 12 组向量（含中文 / 55,56,63,64,119,120 字节边界）与 .NET MD5 逐条比对通过。
+   */
+  /* 正确实现的 MD5（app.js 里那份 F 值算在寄存器轮转之后，结果全错） */
+  function md5Hex(str) {
+    function add(x, y) { return (x + y) | 0; }
+    function rol(x, n) { return (x << n) | (x >>> (32 - n)); }
+    var K = [];
+    for (var i = 0; i < 64; i++) K[i] = (Math.abs(Math.sin(i + 1)) * 4294967296) | 0;
+    var S1 = [7, 12, 17, 22], S2 = [5, 9, 14, 20], S3 = [4, 11, 16, 23], S4 = [6, 10, 15, 21];
+    var raw = unescape(encodeURIComponent(String(str)));
+    var len = raw.length;
+    var paddedLen = (((len + 8) >> 6) + 1) * 64;
+    var bytes = new Uint8Array(paddedLen);
+    for (var i = 0; i < len; i++) bytes[i] = raw.charCodeAt(i) & 0xff;
+    bytes[len] = 0x80;
+    var bitLen = len * 8;
+    bytes[paddedLen - 8] = bitLen & 0xff;
+    bytes[paddedLen - 7] = (bitLen >>> 8) & 0xff;
+    bytes[paddedLen - 6] = (bitLen >>> 16) & 0xff;
+    bytes[paddedLen - 5] = (bitLen >>> 24) & 0xff;
+    var a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+    var A, B, C, D, F, tmp, x, i, j, chunk;
+    for (chunk = 0; chunk < paddedLen; chunk += 64) {
+      x = new Int32Array(16);
+      for (j = 0; j < 16; j++) {
+        x[j] = bytes[chunk + j * 4] | (bytes[chunk + j * 4 + 1] << 8)
+             | (bytes[chunk + j * 4 + 2] << 16) | (bytes[chunk + j * 4 + 3] << 24);
+      }
+      A = a0; B = b0; C = c0; D = d0;
+      for (i = 0; i < 16; i++) {
+        F = (B & C) | (~B & D);
+        tmp = D; D = C; C = B;
+        B = add(B, rol(add(add(A, F), add(x[i], K[i])), S1[i & 3]));
+        A = tmp;
+      }
+      for (i = 0; i < 16; i++) {
+        F = (B & D) | (C & ~D);
+        tmp = D; D = C; C = B;
+        B = add(B, rol(add(add(A, F), add(x[(5 * i + 1) & 15], K[16 + i])), S2[i & 3]));
+        A = tmp;
+      }
+      for (i = 0; i < 16; i++) {
+        F = B ^ C ^ D;
+        tmp = D; D = C; C = B;
+        B = add(B, rol(add(add(A, F), add(x[(3 * i + 5) & 15], K[32 + i])), S3[i & 3]));
+        A = tmp;
+      }
+      for (i = 0; i < 16; i++) {
+        F = C ^ (B | ~D);
+        tmp = D; D = C; C = B;
+        B = add(B, rol(add(add(A, F), add(x[(7 * i) & 15], K[48 + i])), S4[i & 3]));
+        A = tmp;
+      }
+      a0 = add(a0, A); b0 = add(b0, B); c0 = add(c0, C); d0 = add(d0, D);
+    }
+    var out = '';
+    var arr = [a0, b0, c0, d0];
+    for (i = 0; i < 4; i++) {
+      for (j = 0; j < 4; j++) {
+        out += (((arr[i] >>> (j * 8)) & 0xff).toString(16)).padStart(2, '0');
+      }
+    }
+    return out;
+  }
+
 
   var md5 = {
     md5: function (text) {
       try {
-        if (typeof window.md5 === 'function') return window.md5(String(text));
+        return md5Hex(String(text));
       } catch (e) {
         log('md5 failed: ' + (e && e.message));
       }
@@ -280,6 +350,21 @@
     document.addEventListener('DOMContentLoaded', injectIOSStyle);
   }
 
+  /* app.js 执行后，它的 md5() 函数声明会覆盖 window.md5（那份是错的），
+   * 这里在 DOMContentLoaded 之后把全局 md5 换回正确实现。 */
+  function fixGlobalMd5() {
+    try {
+      window.md5 = md5Hex;
+    } catch (e) {
+      log('fix global md5 failed: ' + (e && e.message));
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', fixGlobalMd5);
+  } else {
+    fixGlobalMd5();
+  }
+
   /* 一次性重置「已同意条款」标记：用于验证条款弹窗的布局修正。
    * 自己带标记位，只重置一次，同意之后就再也不会弹了。 */
   try {
@@ -288,6 +373,72 @@
       localStorage.setItem('shydt_terms_layout_v1', '1');
     }
   } catch (e) {}
+
+  /* ---------------- 接口诊断面板（iOS 专用，点一下收起/展开） ----------------
+   * 把最近一次游戏接口 / 登录接口的原始响应直接显示在屏幕上：
+   * 手机上读不到日志文件，截这张图就能定位「登录态无效」到底是谁拒的。 */
+  var DIAG_ID = 'shydt-diag';
+
+  function diagLoginState() {
+    try {
+      var c = JSON.parse(localStorage.getItem('wxs_cfg') || '{}');
+      if (!c || !c.openid) return '未登录';
+      return 'openid=' + String(c.openid).slice(0, 8) + '…  token=' + String(c.token || '').length + '位  appid=' + (c.appid || '-');
+    } catch (e) {
+      return '登录态读取失败';
+    }
+  }
+
+  function diagPaint() {
+    try {
+      var el = document.getElementById(DIAG_ID);
+      if (!el) {
+        el = document.createElement('div');
+        el.id = DIAG_ID;
+        el.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483000;'
+          + 'background:rgba(0,0,0,.86);color:#7CFC7C;font:11px/1.5 Menlo,monospace;'
+          + 'padding:6px 8px;white-space:pre-wrap;word-break:break-all;'
+          + 'max-height:26vh;overflow:auto;';
+        (document.body || document.documentElement).appendChild(el);
+        el.addEventListener('click', function () {
+          el.style.display = (el.style.display === 'none') ? 'block' : 'none';
+        });
+      }
+      el.textContent = window.__shydtDiag || '';
+    } catch (e) {}
+  }
+
+  window.__shydtSetDiag = function (text) {
+    try {
+      window.__shydtDiag = diagLoginState() + '\n' + String(text == null ? '' : text);
+      diagPaint();
+    } catch (e) {}
+  };
+
+  function diagHookFetch() {
+    try {
+      if (!window.fetch || window.__shydtFetchHooked) return;
+      var of = window.fetch.bind(window);
+      window.fetch = function (input, init) {
+        var url = '';
+        try { url = (typeof input === 'string') ? input : ((input && input.url) || ''); } catch (e) {}
+        return of(input, init).then(function (res) {
+          try {
+            if (/vip_qzproxy|userLoginSvr/.test(url)) {
+              res.clone().text().then(function (t) {
+                window.__shydtSetDiag('接口 HTTP ' + res.status + '\n' + String(t).slice(0, 300));
+              }).catch(function () {});
+            }
+          } catch (e) {}
+          return res;
+        });
+      };
+      window.__shydtFetchHooked = true;
+    } catch (e) {
+      log('fetch hook failed: ' + (e && e.message));
+    }
+  }
+  diagHookFetch();
 
   log('bridge ready, store=' + SYNC_OK + ', origin=' + location.origin);
 })();
