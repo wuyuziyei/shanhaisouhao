@@ -29,12 +29,20 @@ final class LocalServer {
         var body = Data()
     }
 
+    private enum ListenerMode {
+        /// 只给 requiredLocalEndpoint，端口由端点自带。
+        /// Apple 的 init(using:on:) 端口参数默认就是 .any，两者同时给会冲突。
+        case endpointOnly
+        /// 同时给 requiredLocalEndpoint 和端口
+        case endpointAndPort
+        /// 只给端口（iOS 13.6.1 上会 EINVAL，保留作对照）
+        case plainPort
+    }
+
     private struct Attempt {
         var host: String
         var port: Int
-        /// true  = 绑定端点写进 NWParameters（构造前）
-        /// false = 构造 NWListener 之后再写进 listener.parameters
-        var endpointOnParams: Bool
+        var mode: ListenerMode
     }
 
     private let root: URL
@@ -69,9 +77,11 @@ final class LocalServer {
         portCandidates = ports
 
         var plan: [Attempt] = []
+        let modes: [ListenerMode] = [.endpointOnly, .endpointAndPort, .plainPort]
         for p in ports {
-            plan.append(Attempt(host: "127.0.0.1", port: p, endpointOnParams: true))
-            plan.append(Attempt(host: "127.0.0.1", port: p, endpointOnParams: false))
+            for m in modes {
+                plan.append(Attempt(host: "127.0.0.1", port: p, mode: m))
+            }
         }
         attemptNetwork(plan, index: 0, completion: completion)
     }
@@ -94,26 +104,37 @@ final class LocalServer {
         let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(a.host), port: nwPort)
 
         var listener: NWListener
-        if a.endpointOnParams {
+        switch a.mode {
+        case .endpointOnly:
+            // 官方写法：端点完全由 requiredLocalEndpoint 提供，端口参数留默认 .any
+            params.requiredLocalEndpoint = endpoint
+            do {
+                listener = try NWListener(using: params)
+            } catch {
+                let text = "NWListener \(a.host):\(a.port) 创建失败(仅端点)：\(error)"
+                record(text)
+                attemptNetwork(plan, index: index + 1, completion: completion)
+                return
+            }
+        case .endpointAndPort:
             params.requiredLocalEndpoint = endpoint
             do {
                 listener = try NWListener(using: params, on: nwPort)
             } catch {
-                let text = "NWListener \(a.host):\(a.port) 创建失败(params端点)：\(error)"
+                let text = "NWListener \(a.host):\(a.port) 创建失败(端点+端口)：\(error)"
                 record(text)
                 attemptNetwork(plan, index: index + 1, completion: completion)
                 return
             }
-        } else {
+        case .plainPort:
             do {
                 listener = try NWListener(using: params, on: nwPort)
             } catch {
-                let text = "NWListener \(a.host):\(a.port) 创建失败：\(error)"
+                let text = "NWListener \(a.host):\(a.port) 创建失败(仅端口)：\(error)"
                 record(text)
                 attemptNetwork(plan, index: index + 1, completion: completion)
                 return
             }
-            listener.parameters.requiredLocalEndpoint = endpoint
         }
 
         var settled = false
