@@ -24,7 +24,7 @@ func jsLiteral(_ s: String) -> String {
 /// URL 百分号解码
 func percentDecode(_ s: String) -> String {
     var out = [UInt8]()
-    var bytes = Array(s.utf8)
+    let bytes = Array(s.utf8)
     var i = 0
     while i < bytes.count {
         if bytes[i] == 37, i + 2 < bytes.count, let hi = hexVal(bytes[i+1]), let lo = hexVal(bytes[i+2]) {

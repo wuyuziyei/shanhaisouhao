@@ -169,7 +169,7 @@ final class CrashReportViewController: UIViewController {
         let btn2 = UIButton(type: .system)
         btn2.setTitle("删除全部现场并退出", for: .normal)
         btn2.setTitleColor(.white, for: .normal)
-        btn2.backgroundColor = UIColor(red: 0.35, gray: 0.35, blue: 0.38, alpha: 1)
+        btn2.backgroundColor = UIColor(red: 0.35, green: 0.35, blue: 0.38, alpha: 1)
         btn2.layer.cornerRadius = 8
         btn2.translatesAutoresizingMaskIntoConstraints = false
         btn2.addTarget(self, action: #selector(purgeAndExit), for: .touchUpInside)
