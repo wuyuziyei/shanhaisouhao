@@ -241,5 +241,53 @@
   window.AndroidMD5 = md5;
   window.AndroidLogin = login;
 
+  /* ---------------- iOS 专属样式修正 ----------------
+   * 首次启动的条款弹窗在 iOS 上会错位：
+   *   1) .modal 是 flex 纵向容器，万字条款把 .modal-body 撑爆后，
+   *      .modal-tabs / .modal-h 会被一起压缩，标签文字上半截被裁掉；
+   *   2) position:fixed 的遮罩高度没锁死，弹窗被顶到屏幕中下方，
+   *      底部的「同意并使用」按钮跑到屏幕外点不到。
+   * 这里用一段 iOS 专属 CSS 覆盖，Android 端完全不受影响。
+   */
+  var IOS_CSS = [
+    '.modal-mask{top:0!important;left:0!important;right:0!important;bottom:0!important;',
+    'width:100%!important;height:100vh!important;max-height:100vh!important;',
+    'padding-top:calc(20px + env(safe-area-inset-top,0px))!important;',
+    'padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))!important;}',
+    '.first-mask{padding-top:calc(12px + env(safe-area-inset-top,0px))!important;',
+    'padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))!important;',
+    'align-items:stretch!important;}',
+    '.first-mask .modal{max-height:none!important;}',
+    '.modal-h,.modal-tabs,.modal-f{flex:0 0 auto!important;}',
+    '.modal-body{flex:1 1 auto!important;min-height:0!important;}'
+  ].join('');
+
+  function injectIOSStyle() {
+    try {
+      if (document.getElementById('shydt-ios-style')) return;
+      var st = document.createElement('style');
+      st.id = 'shydt-ios-style';
+      st.type = 'text/css';
+      st.appendChild(document.createTextNode(IOS_CSS));
+      (document.head || document.documentElement).appendChild(st);
+    } catch (e) {
+      log('ios style inject failed: ' + (e && e.message ? e.message : e));
+    }
+  }
+  injectIOSStyle();
+  if (document.readyState === 'loading') {
+    // style.css 是 <link> 引入的，必须等它解析完再追加，否则会被它覆盖
+    document.addEventListener('DOMContentLoaded', injectIOSStyle);
+  }
+
+  /* 一次性重置「已同意条款」标记：用于验证条款弹窗的布局修正。
+   * 自己带标记位，只重置一次，同意之后就再也不会弹了。 */
+  try {
+    if (!localStorage.getItem('shydt_terms_layout_v1')) {
+      localStorage.removeItem('wxs_first_agreed');
+      localStorage.setItem('shydt_terms_layout_v1', '1');
+    }
+  } catch (e) {}
+
   log('bridge ready, store=' + SYNC_OK + ', origin=' + location.origin);
 })();
