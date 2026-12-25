@@ -38,6 +38,13 @@ jobs:
           unzip -q app.apk 'assets/*' -d apk_x
           mkdir -p android_app/assets
           cp -R apk_x/assets/. android_app/assets/
+          # iOS 侧前端覆盖层：仓库 android_app/ios_assets/ 里的文件优先于 APK 内版本
+          # （Android 发布的 APK 仍是 v16.0，iOS 先上 v16.1：只显示勾玉、折价只按勾玉）
+          if [ -d android_app/ios_assets ]; then
+            cp -R android_app/ios_assets/. android_app/assets/
+            echo '--- applied iOS asset overrides ---'
+            ls -la android_app/ios_assets
+          fi
           echo '--- extracted assets ---'
           ls -la android_app/assets
 
