@@ -303,7 +303,9 @@ final class LocalServer {
         let handler = RawConnHandler(fd: fd, server: self)
         rawLock.lock()
         rawHandlers[fd] = handler
+        let live = rawHandlers.count
         rawLock.unlock()
+        DiagLog.append("新连接 fd=\(fd)，当前连接数 \(live)")
         handler.start()
     }
 
@@ -314,7 +316,9 @@ final class LocalServer {
             if value !== handler { keep[key] = value }
         }
         rawHandlers = keep
+        let live = rawHandlers.count
         rawLock.unlock()
+        DiagLog.append("连接关闭，剩余连接数 \(live)")
     }
 
     /// 单条 HTTP 连接：解析请求 -> 响应 -> 长连接下继续读下一个请求
@@ -388,8 +392,12 @@ final class LocalServer {
 
         private func readMore() {
             var chunk = [UInt8](repeating: 0, count: 32 * 1024)
+            // MSG_DONTWAIT：recv 绝不阻塞。
+            // 旧写法在响应回调里再 readMore()，那个 recv 是阻塞的，
+            // 于是每个 keep-alive 请求都多压一层栈、多占一个阻塞线程；
+            // 首屏十几个并发大资源下来会把 App 打死。
             let n = chunk.withUnsafeMutableBytes { buf -> Int in
-                recv(fd, buf.baseAddress, buf.count, Int32(0))
+                recv(fd, buf.baseAddress, buf.count, Int32(MSG_DONTWAIT))
             }
             if n > 0 {
                 buffer.append(contentsOf: chunk[0..<n])
@@ -400,7 +408,9 @@ final class LocalServer {
                         self?.sendAll(payload) { cb() }
                     }, done: { [weak self] keepAlive in
                         guard let self = self else { return }
-                        if keepAlive { self.readMore() } else { self.closeConn() }
+                        // keep-alive 的下一个请求交给 DispatchSource 再次触发读，
+                        // 这里不要递归 readMore()（那会阻塞线程并累积栈帧）。
+                        if !keepAlive { self.closeConn() }
                     })
                 }
                 return
@@ -558,6 +568,7 @@ final class LocalServer {
     private func dispatch(_ req: Request,
                           sender: @escaping (Data, @escaping () -> Void) -> Void,
                           done: @escaping (Bool) -> Void) {
+        DiagLog.append("REQ \(req.method) \(req.path)")
         let finish: (Response) -> Void = { resp in
             let (payload, keepAlive) = self.encode(resp, request: req)
             sender(payload) { done(keepAlive) }

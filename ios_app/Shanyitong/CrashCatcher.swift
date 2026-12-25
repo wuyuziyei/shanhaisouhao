@@ -54,8 +54,15 @@ enum CrashCatcher {
 /// 运行期诊断日志：App 内所有关键节点都往 Documents 里追加一行，
 /// 崩溃时一起带出来，用来判断「崩之前走到哪一步」。
 enum DiagLog {
+    private static let stamp: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss.SSS"
+        f.locale = Locale(identifier: "en_US_POSIX")
+        return f
+    }()
+
     static func append(_ line: String) {
-        let data = Array((line + "\n").utf8)
+        let data = Array((stamp.string(from: Date()) + " " + line + "\n").utf8)
         let cpath = Array(shydtLogPath().utf8CString)
         let fd = open(cpath, O_WRONLY | O_CREAT | O_APPEND, 0o644)
         if fd < 0 { return }
