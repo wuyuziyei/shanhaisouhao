@@ -466,7 +466,8 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 if body.contains("openid") && body.contains("access_token") {
                     self.finish(with: body)
                 } else {
-                    self.setStatus("换取登录态失败，请重试")
+                    self.setStatus("换取登录态失败：" + String(body.prefix(40)))
+                    DiagLog.append("QQ 换取登录态返回：\(String(body.prefix(200)))")
                 }
             }
         }.resume()
