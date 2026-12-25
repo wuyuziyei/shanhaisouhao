@@ -22,6 +22,9 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private let qrImageView = UIImageView()
     private let statusLabel = UILabel()
     private let tipLabel = UILabel()
+    private let card = UIView()
+    /// 账号密码登录模式：把内置的 QQ 登录页显示出来，让用户自己输账号密码
+    private var passwordMode = false
 
     private static let grabQRJS = """
     (function(){
@@ -62,6 +65,38 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
     })()
     """
 
+    /// QQ 的 ptlogin 接口返回 GBK/GB18030 编码的文本，
+    /// 只用 UTF-8 解码会在遇到中文提示时整段失败（表现为永远停在「等待扫码」）。
+    static let gb18030: String.Encoding = {
+        let cf = CFStringConvertEncodingToNSStringEncoding(0x0630)   // kCFStringEncodingGB_18030_2000
+        return String.Encoding(rawValue: UInt(cf))
+    }()
+
+    static func decodeServerText(_ data: Data) -> String {
+        if let s = String(data: data, encoding: .utf8) { return s }
+        if let s = String(data: data, encoding: gb18030) { return s }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// 尝试把 QQ 登录页切到「账号密码登录」表单（找不到就交给用户手动点）
+    private static let pwdSwitchJS = #"""
+    (function(){
+      var n = 0;
+      var t = setInterval(function(){
+        n++;
+        var all = document.querySelectorAll('a,button,span,div,label');
+        for (var i = 0; i < all.length; i++) {
+          var el = all[i];
+          var tx = (el.textContent || '').replace(/\s+/g, '');
+          if (tx.indexOf('账号密码登录') >= 0 || tx.indexOf('帐号密码登录') >= 0) {
+            if (tx.length <= 12) { try { el.click(); clearInterval(t); } catch (e) {} return; }
+          }
+        }
+        if (n > 30) clearInterval(t);
+      }, 300);
+    })()
+    """#
+
     private static let frameJS = """
     (function(){var f=document.getElementById('ptlogin_iframe');if(f&&f.src)return f.src;
       var a=document.querySelectorAll('iframe');for(var i=0;i<a.length;i++){
@@ -97,7 +132,7 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
         tipLabel.textColor = UIColor(white: 0.5, alpha: 1)
         tipLabel.textAlignment = .center
         tipLabel.numberOfLines = 0
-        tipLabel.text = "打开手机 QQ → 右上角「+」→ 扫一扫 → 扫描此二维码"
+        tipLabel.text = "用手机 QQ 扫一扫；也可以点下方「账号密码登录」"
 
         let saveBtn = UIButton(type: .system)
         saveBtn.setTitle("保存到相册", for: .normal)
@@ -113,7 +148,13 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
         refreshBtn.layer.cornerRadius = 10
         refreshBtn.addTarget(self, action: #selector(refreshTapped), for: .touchUpInside)
 
-        let card = UIView()
+        let pwdBtn = UIButton(type: .system)
+        pwdBtn.setTitle("账号密码登录", for: .normal)
+        pwdBtn.setTitleColor(.white, for: .normal)
+        pwdBtn.backgroundColor = UIColor(red: 0.20, green: 0.40, blue: 0.85, alpha: 1)
+        pwdBtn.layer.cornerRadius = 10
+        pwdBtn.addTarget(self, action: #selector(passwordTapped), for: .touchUpInside)
+
         card.backgroundColor = .white
         card.layer.cornerRadius = 16
         card.layer.shadowColor = UIColor(white: 0, alpha: 0.12).cgColor
@@ -121,7 +162,7 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
         card.layer.shadowRadius = 12
         card.layer.shadowOffset = CGSize(width: 0, height: 6)
 
-        let stack = UIStackView(arrangedSubviews: [qrImageView, statusLabel, tipLabel, saveBtn, refreshBtn])
+        let stack = UIStackView(arrangedSubviews: [qrImageView, statusLabel, tipLabel, saveBtn, refreshBtn, pwdBtn])
         stack.axis = .vertical
         stack.spacing = 14
         stack.alignment = .fill
@@ -143,7 +184,8 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
             qrImageView.heightAnchor.constraint(equalToConstant: 230),
             qrImageView.widthAnchor.constraint(equalToConstant: 230),
             saveBtn.heightAnchor.constraint(equalToConstant: 44),
-            refreshBtn.heightAnchor.constraint(equalToConstant: 44)
+            refreshBtn.heightAnchor.constraint(equalToConstant: 44),
+            pwdBtn.heightAnchor.constraint(equalToConstant: 44)
         ])
         qrImageView.centerXAnchor.constraint(equalTo: stack.centerXAnchor).isActive = true
 
@@ -247,6 +289,10 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         advanceStage(for: webView.url?.absoluteString ?? "")
+        if passwordMode {
+            // 自动点「账号密码登录」；点不到也没关系，用户可以自己点
+            webView.evaluateJavaScript(QrLoginController.pwdSwitchJS, completionHandler: nil)
+        }
     }
 
     private func advanceStage(for url: String) {
@@ -373,7 +419,7 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
                     self.setStatus("换取登录态失败：\(error.localizedDescription)")
                     return
                 }
-                var body = (data.flatMap { String(data: $0, encoding: .utf8) }) ?? ""
+                var body = data.map { QrLoginController.decodeServerText($0) } ?? ""
                 body = body.trimmingCharacters(in: .whitespacesAndNewlines)
                 if let l = body.firstIndex(of: "("), let r = body.lastIndex(of: ")"), l < r {
                     body = String(body[body.index(after: l)..<r]).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -424,9 +470,19 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
             request.setValue(AppInfo.desktopUA, forHTTPHeaderField: "User-Agent")
             request.setValue("https://xui.ptlogin2.qq.com/", forHTTPHeaderField: "Referer")
             if !cookieHeader.isEmpty { request.setValue(cookieHeader, forHTTPHeaderField: "Cookie") }
-            URLSession.shared.dataTask(with: request) { data, _, _ in
-                guard let body = data.flatMap({ String(data: $0, encoding: .utf8) }) else { return }
-                self?.handlePollBody(body)
+            URLSession.shared.dataTask(with: request) { data, resp, err in
+                guard let self = self else { return }
+                if let err = err {
+                    DiagLog.append("QQ 轮询失败：\(err.localizedDescription)")
+                    return
+                }
+                guard let data = data, !data.isEmpty else {
+                    DiagLog.append("QQ 轮询无响应体（HTTP \((resp as? HTTPURLResponse)?.statusCode ?? -1)）")
+                    return
+                }
+                let body = QrLoginController.decodeServerText(data)
+                DiagLog.append("QQ 轮询返回 \(data.count) 字节：\(String(body.prefix(100)))")
+                self.handlePollBody(body)
             }.resume()
         }
     }
@@ -435,13 +491,17 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let pattern = "ptuiCB\\s*\\(\\s*'([^']*)'\\s*,\\s*'([^']*)'\\s*,\\s*'([^']*)'\\s*,\\s*'([^']*)'\\s*,\\s*'([^']*)'"
         guard let regex = try? NSRegularExpression(pattern: pattern),
               let match = regex.firstMatch(in: body, range: NSRange(body.startIndex..., in: body)),
-              match.numberOfRanges > 3 else { return }
+              match.numberOfRanges > 3 else {
+            DiagLog.append("QQ 轮询未匹配 ptuiCB：\(String(body.prefix(100)))")
+            return
+        }
         func group(_ i: Int) -> String {
             guard let r = Range(match.range(at: i), in: body) else { return "" }
             return String(body[r])
         }
         let ret = group(1)
         let jump = group(3)
+        DiagLog.append("QQ 轮询 ret=\(ret)")
         if ret == "0" {
             stopPolling()
             if jump.hasPrefix("https://"), jump.contains("qq.com") {
@@ -517,7 +577,13 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     // MARK: - 操作
 
-    @objc private func cancelTapped() { cancel() }
+    @objc private func cancelTapped() {
+        if passwordMode {
+            leavePasswordMode()
+            return
+        }
+        cancel()
+    }
 
     private func cancel() {
         guard !dismissed else { return }
@@ -528,6 +594,25 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     @objc private func refreshTapped() { refresh() }
+
+    /// 账号密码登录：把屏幕外的 QQ 登录页搬到屏内，交给用户自己输入账号密码
+    @objc private func passwordTapped() {
+        passwordMode = true
+        card.isHidden = true
+        webView.frame = view.bounds
+        view.bringSubviewToFront(webView)
+        setStatus("请在下方完成 QQ 账号密码登录")
+        DiagLog.append("进入账号密码登录模式")
+        start()
+    }
+
+    private func leavePasswordMode() {
+        passwordMode = false
+        webView.frame = CGRect(x: -2000, y: -2000, width: 390, height: 844)
+        card.isHidden = false
+        setStatus("正在获取二维码…")
+        start()
+    }
 
     private func refresh() {
         stopTimers()
