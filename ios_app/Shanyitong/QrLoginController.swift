@@ -25,6 +25,10 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private let card = UIView()
     /// 账号密码登录模式：把内置的 QQ 登录页显示出来，让用户自己输账号密码
     private var passwordMode = false
+    /// 轮询诊断：把最后一次轮询的原始信息直接显示在界面上（手机上读不到日志文件）
+    private let diagLabel = UILabel()
+    /// 轮询地址为空时（页面里的 pt.plogin 尚未就绪）用 JS 反复探测
+    private var pollProbeTimer: Timer?
 
     private static let grabQRJS = """
     (function(){
@@ -76,6 +80,27 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
         if let s = String(data: data, encoding: .utf8) { return s }
         if let s = String(data: data, encoding: gb18030) { return s }
         return String(decoding: data, as: UTF8.self)
+    }
+
+    /// QQ 登录票据大多挂在 .qq.com 域上（ptsigx / skey / p_uin / p_skey），
+    /// 只按 ptlogin2.qq.com 过滤会全部漏掉，check_sig 轮询拿不到票据，
+    /// 表现就是二维码出来了却一直停在「等待扫码」。这里与 Android 原版对齐：带上整片 qq.com。
+    static func cookieHeader(cookies: [HTTPCookie], host: String) -> String {
+        let h = host.lowercased()
+        var parts: [String] = []
+        var seen = Set<String>()
+        for c in cookies {
+            var d = c.domain.lowercased()
+            while d.hasPrefix(".") { d = String(d.dropFirst()) }
+            let isQQ = (d == "qq.com" || d.hasSuffix(".qq.com"))
+            let hostMatch = !h.isEmpty && (h == d || h.hasSuffix("." + d))
+            guard isQQ || hostMatch else { continue }
+            let item = c.name + "=" + c.value
+            if seen.contains(item) { continue }
+            seen.insert(item)
+            parts.append(item)
+        }
+        return parts.joined(separator: "; ")
     }
 
     /// 尝试把 QQ 登录页切到「账号密码登录」表单（找不到就交给用户手动点）
@@ -134,6 +159,12 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
         tipLabel.numberOfLines = 0
         tipLabel.text = "用手机 QQ 扫一扫；也可以点下方「账号密码登录」"
 
+        diagLabel.font = .systemFont(ofSize: 10)
+        diagLabel.textColor = UIColor(white: 0.62, alpha: 1)
+        diagLabel.textAlignment = .center
+        diagLabel.numberOfLines = 3
+        diagLabel.text = ""
+
         let saveBtn = UIButton(type: .system)
         saveBtn.setTitle("保存到相册", for: .normal)
         saveBtn.setTitleColor(.white, for: .normal)
@@ -162,7 +193,7 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
         card.layer.shadowRadius = 12
         card.layer.shadowOffset = CGSize(width: 0, height: 6)
 
-        let stack = UIStackView(arrangedSubviews: [qrImageView, statusLabel, tipLabel, saveBtn, refreshBtn, pwdBtn])
+        let stack = UIStackView(arrangedSubviews: [qrImageView, statusLabel, diagLabel, tipLabel, saveBtn, refreshBtn, pwdBtn])
         stack.axis = .vertical
         stack.spacing = 14
         stack.alignment = .fill
@@ -185,7 +216,8 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
             qrImageView.widthAnchor.constraint(equalToConstant: 230),
             saveBtn.heightAnchor.constraint(equalToConstant: 44),
             refreshBtn.heightAnchor.constraint(equalToConstant: 44),
-            pwdBtn.heightAnchor.constraint(equalToConstant: 44)
+            pwdBtn.heightAnchor.constraint(equalToConstant: 44),
+            diagLabel.heightAnchor.constraint(greaterThanOrEqualToConstant: 14)
         ])
         qrImageView.centerXAnchor.constraint(equalTo: stack.centerXAnchor).isActive = true
 
@@ -247,10 +279,17 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
     }
 
+    private func setDiag(_ text: String) {
+        DispatchQueue.main.async { [weak self] in
+            self?.diagLabel.text = text
+        }
+    }
+
     private func stopTimers() {
         pollTimer?.invalidate(); pollTimer = nil
         frameTimer?.invalidate(); frameTimer = nil
         grabTimer?.invalidate(); grabTimer = nil
+        pollProbeTimer?.invalidate(); pollProbeTimer = nil
     }
 
     // MARK: - WKNavigationDelegate
@@ -457,14 +496,34 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
         pollTimer = nil
     }
 
+    /// 页面的 pt.plogin 偶尔还没准备好，轮询地址会是空串；这里反复探测直到拿到
+    private func startPollURLProbe() {
+        pollProbeTimer?.invalidate()
+        var attempts = 0
+        pollProbeTimer = Timer.scheduledTimer(withTimeInterval: 0.6, repeats: true) { [weak self] timer in
+            guard let self = self else { timer.invalidate(); return }
+            attempts += 1
+            if self.pollURL != nil { timer.invalidate(); return }
+            self.webView.evaluateJavaScript("try{pt.plogin.getSubmitUrl('ptqrlogin')}catch(e){''}") { value, _ in
+                var s = (value as? String) ?? ""
+                if s.hasPrefix("\"") && s.hasSuffix("\"") && s.count >= 2 {
+                    s = String(s.dropFirst().dropLast())
+                }
+                if s.hasPrefix("https://") {
+                    self.pollURL = s
+                    self.setDiag("已取得轮询地址")
+                    self.startPolling(pollURL: s)
+                    timer.invalidate()
+                }
+            }
+            if attempts > 40 { timer.invalidate() }
+        }
+    }
+
     private func pollOnce() {
         guard let pollURL = pollURL, let url = URL(string: pollURL) else { return }
         WKWebsiteDataStore.default().httpCookieStore.getAllCookies { [weak self] cookies in
-            var cookieHeader = ""
-            for cookie in cookies where cookie.domain.contains("ptlogin2.qq.com") {
-                if cookieHeader.isEmpty { cookieHeader = "\(cookie.name)=\(cookie.value)" }
-                else { cookieHeader += "; \(cookie.name)=\(cookie.value)" }
-            }
+            let cookieHeader = QrLoginController.cookieHeader(cookies: cookies, host: url.host ?? "")
             var request = URLRequest(url: url)
             request.timeoutInterval = 8
             request.setValue(AppInfo.desktopUA, forHTTPHeaderField: "User-Agent")
@@ -472,16 +531,20 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
             if !cookieHeader.isEmpty { request.setValue(cookieHeader, forHTTPHeaderField: "Cookie") }
             URLSession.shared.dataTask(with: request) { data, resp, err in
                 guard let self = self else { return }
+                let httpCode = (resp as? HTTPURLResponse)?.statusCode ?? -1
                 if let err = err {
                     DiagLog.append("QQ 轮询失败：\(err.localizedDescription)")
+                    self.setDiag("轮询失败：\(err.localizedDescription)")
                     return
                 }
                 guard let data = data, !data.isEmpty else {
-                    DiagLog.append("QQ 轮询无响应体（HTTP \((resp as? HTTPURLResponse)?.statusCode ?? -1)）")
+                    DiagLog.append("QQ 轮询无响应体（HTTP \(httpCode)）")
+                    self.setDiag("HTTP \(httpCode) 无响应体")
                     return
                 }
                 let body = QrLoginController.decodeServerText(data)
                 DiagLog.append("QQ 轮询返回 \(data.count) 字节：\(String(body.prefix(100)))")
+                self.setDiag("HTTP \(httpCode) · \(data.count)B · \(String(body.prefix(40)))")
                 self.handlePollBody(body)
             }.resume()
         }
@@ -493,6 +556,7 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
               let match = regex.firstMatch(in: body, range: NSRange(body.startIndex..., in: body)),
               match.numberOfRanges > 3 else {
             DiagLog.append("QQ 轮询未匹配 ptuiCB：\(String(body.prefix(100)))")
+            self.setDiag("未匹配：\(String(body.prefix(40)))")
             return
         }
         func group(_ i: Int) -> String {
@@ -502,6 +566,7 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let ret = group(1)
         let jump = group(3)
         DiagLog.append("QQ 轮询 ret=\(ret)")
+        self.setDiag("ret=\(ret)")
         if ret == "0" {
             stopPolling()
             if jump.hasPrefix("https://"), jump.contains("qq.com") {
@@ -544,6 +609,9 @@ final class QrLoginController: UIViewController, WKNavigationDelegate, WKUIDeleg
             }
             if !pollUrl.isEmpty {
                 self.startPolling(pollURL: pollUrl)
+            } else {
+                self.setDiag("未取到轮询地址，正在重试…")
+                self.startPollURLProbe()
             }
         }
     }
