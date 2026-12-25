@@ -391,6 +391,8 @@
 
   function diagPaint() {
     try {
+      // 只在 App 自己的页面（本地服务）显示；QQ 登录页/详情页不要糊一层
+      if (!LOCAL_ORIGIN) return;
       var el = document.getElementById(DIAG_ID);
       if (!el) {
         el = document.createElement('div');
@@ -410,6 +412,7 @@
 
   window.__shydtSetDiag = function (text) {
     try {
+      if (!LOCAL_ORIGIN) return;
       window.__shydtDiag = diagLoginState() + '\n' + String(text == null ? '' : text);
       diagPaint();
     } catch (e) {}
@@ -418,6 +421,7 @@
   function diagHookFetch() {
     try {
       if (!window.fetch || window.__shydtFetchHooked) return;
+      if (!LOCAL_ORIGIN) return;
       var of = window.fetch.bind(window);
       window.fetch = function (input, init) {
         var url = '';
