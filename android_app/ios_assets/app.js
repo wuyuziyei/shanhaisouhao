@@ -52,6 +52,17 @@ function setStatus(main, hits) {
     $("hit-count").textContent = raw ? `找到了 ${raw} 个账号` : "";
   }
 }
+/* v16.8：关键词搜到的账号数 + 过滤筛掉的账号数统计 */
+function keywordHitCount() {
+  return results.filter(r => !recordExpired(r) && (cfg.show_abnormal || r.supplier_ok) && keywordOkFor(r)).length;
+}
+function updateFilterStatus(prefix, shown) {
+  const kw = keywordHitCount();
+  const n = shown === undefined ? filtered().length : shown;
+  const dropped = Math.max(0, kw - n);
+  const base = prefix ? prefix + " · " : "";
+  setStatus(`${base}关键词搜到 ${kw} 个` + (dropped > 0 ? ` · 过滤掉 ${dropped} 个` : ""), n);
+}
 function setQQLoginStatus(msg) { const el = $("qq-login-status"); if (el) el.textContent = msg; }
 function isLoggedIn() { return !!(cfg && cfg.openid && cfg.token); }
 function refreshQQLoginStatus() {
@@ -85,7 +96,7 @@ function copyText(text) {
   return false;
 }
 /* ---------- 云更新 ---------- */
-let CUR_VERSION = {name: "16.1", code: 161};
+let CUR_VERSION = {name: "16.8", code: 168};
 /* ---------- 远程开关：后台可禁止/允许 App 打开（全局，断网用缓存放行） ---------- */
 const CONTROL_SOURCES = [
   "https://gitee.com/wutongmeimei/shanhaisouhao/raw/master/control.json",
@@ -531,6 +542,10 @@ function restoreResultCache() {
     const rawStatus = c.status || `已恢复 ${results.length} 条结果`;
     const oldHit = rawStatus.match(/^(.*?)\s*·\s*(?:命中|找到了)\s*(\d+)/);
     setStatus(oldHit ? oldHit[1] : rawStatus, c.hits || (oldHit ? oldHit[2] : results.length));
+    if (results.length && /完成|云端数据/.test(rawStatus)) {
+      const base = (oldHit ? oldHit[1] : "完成").split(" · 关键词搜到")[0];
+      updateFilterStatus(base);
+    }
     $("bar").style.width = "100%";
     // 图鉴在 restore 之后才挂到 catalog 全局，等当前初始化栈跑完再渲染
     setTimeout(() => { try { renderResults(); } catch(e) {} toast("已恢复上次搜索结果（" + results.length + " 条）"); }, 0);
@@ -923,7 +938,7 @@ function openOfficialDetail(r) {
 /* 勾玉显示与高亮：回归服勾玉标红；普通号勾玉≥4500 时勾玉标绿（折价只按勾玉计算） */
 const JADE_GREEN_MIN = 4500;
 function jadeCell(r) {
-  const gou = Number(r.gou||0), ying = Number(r.ying||0);
+  const gou = Number(r.gou||0);
   let gouCls = "";
   if (isRegressServer(r)) {
     gouCls = "jade-red";
@@ -1297,19 +1312,19 @@ function walkDetail(detail) {
     lingyunIdList, atb:extractAtb(gd), dinfo, elem};
 }
 function currencyCounts(gd) {
-  let gou = 0, ying = 0;
+  let gou = 0;
   (function walk(n){
     if (Array.isArray(n)) { n.forEach(walk); return; }
     if (!n || typeof n !== "object") return;
     if (n.CurrencyList) {
       (n.CurrencyList || []).forEach(c => {
         const id = Number(c.ID || c.id), v = Number(c.Count || c.count || 0);
-        if (id === 4) gou += v; if (id === 1) ying += v;
+        if (id === 4) gou += v;
       });
     }
     Object.values(n).forEach(walk);
   })(gd);
-  return [gou, ying];
+  return gou;
 }
 function calcDiscount(r) {
   const div = Math.max(1, Number(cfg.discount_div || 4500));
@@ -1318,7 +1333,7 @@ function calcDiscount(r) {
 }
 function recalcDiscounts() {
   [results, favResults].forEach(arr => (arr||[]).forEach(r => {
-    if (r.gou === undefined && r.ying === undefined) return;
+    if (r.gou === undefined) return;
     r.discount = calcDiscount(r);
     r.net_price = Math.round((Number(r.price||0) - r.discount)*100)/100;
   }));
@@ -1717,7 +1732,7 @@ function renderFavorites() {
 async function fetchRecordByBrief(brief) {
   const detail = await api("QueryCommodityDetail",{gameID:GAMEID,commoditySN:brief.sn}, 12000);
   const w = walkDetail(detail);
-  const [gou, ying] = currencyCounts(w.gd);
+  const gou = currencyCounts(w.gd);
   // 灵蕴兜底：详情 Gem 提取不到时，用列表 gameTags 的 lingyun 等级 ×6（6个槽位）
   let finalLingyun = w.lingyunLevels || [];
   if (!finalLingyun.length && brief.lingyun >= 1 && brief.lingyun <= 7) {
@@ -1730,7 +1745,7 @@ async function fetchRecordByBrief(brief) {
     fav: brief.fav || 0, status: brief.status, lingyun: brief.lingyun || 0, tags: brief.tags || [],
     pets: w.pets, clothes: w.clothes,
     n_fashion: w.fashion, n_weapon: w.weapon,
-    gou, ying, emotions: w.emotions, titleIds: w.titleIds, role_name: w.role_name || "", atb: w.atb || {},
+    gou, emotions: w.emotions, titleIds: w.titleIds, role_name: w.role_name || "", atb: w.atb || {},
     dinfo: w.dinfo || null, elem: w.elem || null, detVer: 4,
     lingyunLevels: finalLingyun, lingyunIdList: w.lingyunIdList || [],
     publish_till: detail.publishTill, announce_till: detail.announceTill,
@@ -1746,7 +1761,7 @@ async function fetchRoleRecord(role) {
 function materializeRecord(rec, kws, opts) {
   if (!rec) return null;
   kws = kws || keywords.slice(); opts = opts || optional.slice();
-  const gou = Number(rec.gou||0), ying = Number(rec.ying||0);
+  const gou = Number(rec.gou||0);
   const div = Math.max(1, Number(cfg.discount_div || 4500));
   const discount = Math.round(gou/div*100*100)/100;
   const price = Number(rec.price||0);
@@ -1788,7 +1803,7 @@ function materializeRecord(rec, kws, opts) {
     partition: rec.partition, platform: rec.platform, channel: rec.channel,
     fav: Number(rec.fav||0), status: rec.status, lingyun: rec.lingyun||0,
     lingyunLevels: cLv, lingyunIdList: rec.lingyunIdList || [],
-    tags: rec.tags || [], pets, clothes, gou, ying, discount, atb: rec.atb || {}, dinfo: rec.dinfo || null, elem: rec.elem || null, gaoding: gdOwned(clothes),
+    tags: rec.tags || [], pets, clothes, gou, discount, atb: rec.atb || {}, dinfo: rec.dinfo || null, elem: rec.elem || null, gaoding: gdOwned(clothes),
     net_price: Math.round((price - discount)*100)/100,
     n_pets: pets.length, n_clothes: nf + nw, n_fashion: nf, n_weapon: nw,
     emotions, titleIds: rec.titleIds || [],
@@ -1868,7 +1883,7 @@ function renderAttrConds() {
   const body = $("attr-body"), badge = $("attr-count"), conds = getAttrConds();
   const map = {}; conds.forEach(c => { map[c.k] = c; });
   if (body && !body.dataset.built) {
-    let html = '<div class="attr-hint">按角色详情里的属性直接填写 ≥ / ≤ 数值，留空表示不限；可同时设多个条件。属性数据需账号详情已拉取（旧本地库可在设置里全量更新）。</div>';
+    let html = '<div class="attr-hint">按角色详情里的属性直接填写 ≥ / ≤ 数值，留空表示不限；可同时设多个条件。输入时不即时重算，点「应用筛选」后统一生效。属性数据需账号详情已拉取（旧本地库可在设置里全量更新）。</div>';
     ATTR_GROUPS.forEach(gr => {
       html += `<div class="attr-group-title">${gr.g}</div>`;
       gr.items.forEach(([k,label]) => {
@@ -1879,7 +1894,7 @@ function renderAttrConds() {
     body.innerHTML = html;
     body.dataset.built = "1";
     body.querySelectorAll("[data-ak]").forEach(el => {
-      el.oninput = () => syncAttrConds();
+      el.oninput = () => syncAttrConds(false);
     });
   } else if (body) {
     body.querySelectorAll("[data-ak]").forEach(el => {
@@ -1892,7 +1907,7 @@ function renderAttrConds() {
     badge.style.display = conds.length ? "" : "none";
   }
 }
-function syncAttrConds() {
+function syncAttrConds(recalc) {
   const body = $("attr-body"); if (!body) return;
   const conds = [];
   body.querySelectorAll("[data-ak]").forEach(el => {
@@ -1906,7 +1921,7 @@ function syncAttrConds() {
   try { localStorage.setItem("wxs_cfg", JSON.stringify(cfg)); } catch(e) {}
   const badge = $("attr-count");
   if (badge) { badge.textContent = conds.length ? ` · ${conds.length}项` : ""; badge.style.display = conds.length ? "" : "none"; }
-  renderResults(); saveResultCache();
+  if (recalc) { const n = renderResults(); saveResultCache(); updateFilterStatus("过滤", n); }
 }
 function bindAttrPicker() {
   const btn = $("btn-attr"); if (!btn) return;
@@ -1918,13 +1933,13 @@ function bindAttrPicker() {
     cfg.attrConds = [];
     saveAttrConds(); toast("已清空人物属性条件");
   };
-  $("attr-apply").onclick = () => { closeAttrPicker(); renderResults(); saveResultCache(); toast(getAttrConds().length ? "已应用人物属性筛选" : "已取消人物属性筛选"); };
+  $("attr-apply").onclick = () => { syncAttrConds(true); closeAttrPicker(); toast(getAttrConds().length ? "已应用人物属性筛选" : "已取消人物属性筛选"); };
   const m = $("attr-mask"); if (m) m.addEventListener("click", e => { if (e.target === m) closeAttrPicker(); });
   renderAttrConds();
 }
 function saveAttrConds() {
   try { localStorage.setItem("wxs_cfg", JSON.stringify(cfg)); } catch(e) {}
-  renderAttrConds(); renderResults(); saveResultCache();
+  renderAttrConds(); const n = renderResults(); saveResultCache(); updateFilterStatus("过滤", n);
 }
 
 /* ---------- 宠物属性筛选 UI（v15.2） ---------- */
@@ -1934,7 +1949,7 @@ function renderPetAttrConds() {
   const body = $("petattr-body"), badge = $("petattr-count"), conds = getPetAttrConds();
   const map = {}; conds.forEach(c => { map[c.k] = c; });
   if (body && !body.dataset.built) {
-    let html = '<div class="attr-hint">仅对当前搜索结果中的账号生效。指定宠物须全部拥有，且每只所选宠物都要满足全部属性条件；大荒属性=最高攻击/防御穿透，主元素属性=第二高攻击/防御穿透，伤害/暴击伤害/属性转化率按面板显示的两位小数填写（如 17.90、5.00）。留空不限。</div>' +
+    let html = '<div class="attr-hint">仅对当前搜索结果中的账号生效。选定宠物会同步勾选图鉴中对应档位（如八万年）的条目，并同时作为二次筛选；所选宠物须全部拥有，若再填属性条件，则每只所选宠物都要满足全部条件。大荒属性=最高攻击/防御穿透，主元素属性=第二高攻击/防御穿透，伤害/暴击伤害/属性转化率按面板显示的两位小数填写（如 17.90、5.00）。输入与选宠不即时重算，点「应用筛选」后统一生效。</div>' +
       '<div class="attr-group-title">筛选对象（强宠 / 进化宠 / 神兽）</div>' +
       '<div class="attr-row"><span>指定宠物</span><button type="button" class="btn secondary" id="petattr-pick-btn" style="flex:0 0 auto;padding:4px 10px;font-size:11px">选择宠物</button></div>' +
       '<div id="petattr-targets" class="pet-target-list"></div>' +
@@ -1945,7 +1960,7 @@ function renderPetAttrConds() {
     });
     body.innerHTML = html;
     body.dataset.built = "1";
-    body.querySelectorAll("[data-pak]").forEach(el => { el.oninput = () => syncPetAttrConds(); });
+    body.querySelectorAll("[data-pak]").forEach(el => { el.oninput = () => syncPetAttrConds(false); });
     const pickBtn = $("petattr-pick-btn"); if (pickBtn) pickBtn.onclick = openPetAttrTargetPicker;
   } else if (body) {
     body.querySelectorAll("[data-pak]").forEach(el => {
@@ -1966,7 +1981,7 @@ function renderPetAttrTargets() {
   box.querySelectorAll("[data-rm]").forEach(el => {
     el.onclick = () => {
       cfg.petAttrTargets = getPetAttrTargets().filter(x => x !== el.dataset.rm);
-      savePetAttrTargets();
+      savePetAttrTargets(false);
     };
   });
   const addEl = $("petattr-add-btn"); if (addEl) addEl.onclick = openPetAttrTargetPicker;
@@ -2005,9 +2020,9 @@ function closePetAttrTargetPicker() { const m = $("petattr-picker-mask"); if (m)
 function savePetAttrTargets(recalc) {
   try { localStorage.setItem("wxs_cfg", JSON.stringify(cfg)); } catch(e) {}
   renderPetAttrTargets();
-  if (recalc !== false) { renderResults(); saveResultCache(); }
+  if (recalc !== false) { const n = renderResults(); saveResultCache(); updateFilterStatus("过滤", n); }
 }
-function syncPetAttrConds() {
+function syncPetAttrConds(recalc) {
   const body = $("petattr-body"); if (!body) return;
   const conds = [];
   body.querySelectorAll("[data-pak]").forEach(el => {
@@ -2021,7 +2036,7 @@ function syncPetAttrConds() {
   try { localStorage.setItem("wxs_cfg", JSON.stringify(cfg)); } catch(e) {}
   const badge = $("petattr-count");
   if (badge) { badge.textContent = conds.length ? ` · ${conds.length}项` : ""; badge.style.display = conds.length ? "" : "none"; }
-  renderResults(); saveResultCache();
+  if (recalc) { const n = renderResults(); saveResultCache(); updateFilterStatus("过滤", n); }
 }
 function bindPetAttrPicker() {
   const btn = $("btn-petattr"); if (!btn) return;
@@ -2031,15 +2046,19 @@ function bindPetAttrPicker() {
     const body = $("petattr-body");
     if (body) body.querySelectorAll("[data-pak]").forEach(el => { el.value = ""; });
     cfg.petAttrConds = []; cfg.petAttrTargets = [];
+    removePetAttrSyncedKws();
     savePetAttrConds(); toast("已清空宠物属性条件");
   };
   if ($("petattr-apply")) $("petattr-apply").onclick = () => {
-    closePetAttrPicker(); renderResults(); saveResultCache();
-    toast(getPetAttrConds().length ? "已应用宠物属性筛选" : "已取消宠物属性筛选");
+    syncPetAttrConds(false);
+    syncPetAttrTargetsToCatalog(getPetAttrTargets());
+    const n = renderResults(); saveResultCache(); updateFilterStatus("过滤", n);
+    closePetAttrPicker();
+    toast((getPetAttrConds().length || getPetAttrTargets().length) ? "已应用宠物属性筛选" : "已取消宠物属性筛选");
   };
   const m = $("petattr-mask"); if (m) m.addEventListener("click", e => { if (e.target === m) closePetAttrPicker(); });
   if ($("petattr-picker-x")) $("petattr-picker-x").onclick = closePetAttrTargetPicker;
-  if ($("petattr-picker-ok")) $("petattr-picker-ok").onclick = () => { closePetAttrTargetPicker(); renderResults(); saveResultCache(); };
+  if ($("petattr-picker-ok")) $("petattr-picker-ok").onclick = () => { closePetAttrTargetPicker(); renderPetAttrTargets(); };
   if ($("petattr-picker-clear")) $("petattr-picker-clear").onclick = () => {
     cfg.petAttrTargets = []; savePetAttrTargets();
     renderPetAttrTargetList($("petattr-picker-search") ? $("petattr-picker-search").value : "");
@@ -2050,7 +2069,72 @@ function bindPetAttrPicker() {
 }
 function savePetAttrConds() {
   try { localStorage.setItem("wxs_cfg", JSON.stringify(cfg)); } catch(e) {}
-  renderPetAttrConds(); renderResults(); saveResultCache();
+  renderPetAttrConds(); const n = renderResults(); saveResultCache(); updateFilterStatus("过滤", n);
+}
+
+/* v16.6：把二次筛选所选宠物同步勾选到图鉴对应档位（默认八万年），并即时重算命中 */
+let petAttrSyncedKws = Array.isArray(cfg && cfg.petAttrSyncedKws) ? cfg.petAttrSyncedKws.slice() : [];
+function savePetAttrSyncedKws() {
+  cfg.petAttrSyncedKws = petAttrSyncedKws.slice();
+  try { localStorage.setItem("wxs_cfg", JSON.stringify(cfg)); } catch(e) {}
+}
+function removePetAttrSyncedKws() {
+  if (!petAttrSyncedKws.length) return;
+  petAttrSyncedKws.forEach(n => {
+    const i = selected.must.indexOf(n); if (i >= 0) selected.must.splice(i, 1);
+    const j = keywords.indexOf(n); if (j >= 0) keywords.splice(j, 1);
+    if (!selected.must.includes(n) && !selected.opt.includes(n)) setKwKind(n, null);
+  });
+  petAttrSyncedKws = [];
+  savePetAttrSyncedKws();
+  syncFromCatalog();
+  try { renderCatalog(); } catch(e) {}
+}
+function recomputeResultsHits() {
+  const map = localDB && localDB.map;
+  results.forEach(r => {
+    const rec = (map && map.get(String(r && r.sn))) || r;
+    if (!rec) return;
+    const m = materializeRecord(rec, keywords, optional);
+    if (!m) return;
+    r.hits = m.hits; r.matched = m.matched; r.optMatched = m.optMatched;
+  });
+}
+/* 按图鉴当前档位（或八万年）把基础名解析为图鉴条目的完整名，如「帝江」→「八万年·帝江」 */
+function petAttrCatalogName(target) {
+  const base = petBaseNameOf(target);
+  const list = (catalog.pet || []).filter(x => petBaseNameOf(x.name) === base);
+  if (!list.length) return String(target || "");
+  const g = String(grade || "八万年");
+  const hit = list.find(x => x.grade === g) || list.find(x => x.grade === "八万年") ||
+              list.find(x => selected.must.includes(x.name)) || list[0];
+  return hit ? hit.name : String(target || "");
+}
+function syncPetAttrTargetsToCatalog(targets) {
+  removePetAttrSyncedKws();
+  if (!targets || !targets.length) return;
+  const before = new Set(selected.must);
+  targets.forEach(t => {
+    const n = petAttrCatalogName(t);
+    const base = petBaseNameOf(n);
+    const existing = selected.must.filter(k => petBaseNameOf(k) === base);
+    if (existing.includes(n)) return;
+    // 已有带年份的图鉴条目则沿用，避免「帝江」与「八万年·帝江」重复出现
+    const precise = existing.find(k => kwYearPrefix(k));
+    if (precise && !kwYearPrefix(n)) return;
+    existing.forEach(k => {
+      const i = selected.must.indexOf(k); if (i >= 0) selected.must.splice(i, 1);
+      const j = keywords.indexOf(k); if (j >= 0) keywords.splice(j, 1);
+      if (!selected.must.includes(k) && !selected.opt.includes(k)) setKwKind(k, null);
+    });
+    selected.must.push(n);
+    setKwKind(n, "normal");
+  });
+  petAttrSyncedKws = selected.must.filter(k => !before.has(k));
+  savePetAttrSyncedKws();
+  syncFromCatalog();
+  try { renderCatalog(); } catch(e) {}
+  recomputeResultsHits();
 }
 
 /* ---------- 官方信息弹窗（v13.3）：属性 / 背包 / 宠物 / 外观 / 称号 / 头像框 ---------- */
@@ -2264,13 +2348,17 @@ function petAtbVal(k, v) {
   return petVal(v);
 }
 /* 每只宠物的「攻击」「防御穿透」各自按数值降序：最高=大荒，第二高=主元素，其余=其他元素 */
+const _petTierCache = (typeof WeakMap === "function") ? new WeakMap() : null;
 function petAttrTierOf(p) {
-  const atb = (p && p.atb) || {}, tier = {};
+  if (!p || typeof p !== "object") return {};
+  if (_petTierCache && _petTierCache.has(p)) return _petTierCache.get(p);
+  const atb = p.atb || {}, tier = {};
   ["攻击", "防御穿透"].forEach(prefix => {
     Object.keys(atb).filter(k => (PET_ATB_NAMES[k] || "").startsWith(prefix))
       .sort((a, b) => (Number(atb[b]) || 0) - (Number(atb[a]) || 0))
       .forEach((k, i) => { tier[k] = i === 0 ? "大荒" : (i === 1 ? "主元素" : "其他元素"); });
   });
+  if (_petTierCache) _petTierCache.set(p, tier);
   return tier;
 }
 /* 可选筛选对象：官方 41 只进化宠 + 8 种神兽（名单同 build_catalog.py） */
@@ -2331,12 +2419,13 @@ function getPetAttrConds() {
 }
 function petAttrPass(r) {
   const conds = getPetAttrConds();
-  if (!conds.length) return true;
   const targets = getPetAttrTargets();
+  if (!conds.length && !targets.length) return true;
   let pets = petAttrPetObjs(r);
-  // 指定了宠物：须全部拥有，且每个所选目标都要有至少一只满足每组属性条件
+  // 指定了宠物：须全部拥有；有属性条件时每个所选目标还需有至少一只满足每组条件（仅二次筛选，不写搜索关键词）
   if (targets.length) {
     if (!targets.every(t => pets.some(p => petTargetMatch(t, p.name)))) return false;
+    if (!conds.length) return true;
     return conds.every(c => {
       const mn = String(c.min||"").trim() !== "" ? Number(c.min) : null;
       const mx = String(c.max||"").trim() !== "" ? Number(c.max) : null;
@@ -2590,8 +2679,7 @@ function applyPcPicker() {
   if (input) input.value = chosen.length ? chosen.join(",") : "all";
   refreshPcUI();
   closePcPicker();
-  renderResults(); saveResultCache();
-  toast(chosen.length ? ("已选 "+chosen.length+" 个平台") : "已选全部平台");
+  toast(chosen.length ? ("已选 "+chosen.length+" 个平台，点「过滤」生效") : "已选全部平台，点「过滤」生效");
 }
 function initPcPicker() {
   const btn = $("pc-btn"); if (btn) btn.onclick = openPcPicker;
@@ -2686,8 +2774,7 @@ function applyZonePicker() {
   if (input) input.value = chosen.length ? chosen.join("|") : "all";
   refreshZoneUI();
   closeZonePicker();
-  renderResults(); saveResultCache();
-  toast(chosen.length ? ("已选 "+chosen.length+" 个区服") : "已选全部区服");
+  toast(chosen.length ? ("已选 "+chosen.length+" 个区服，点「过滤」生效") : "已选全部区服，点「过滤」生效");
 }
 function initZonePicker() {
   const btn = $("zone-btn"); if (btn) btn.onclick = () => { zoneSelected = null; openZonePicker(true); };
@@ -2806,7 +2893,7 @@ async function doSearch(allSearch, forceRefresh) {
   const detailMissingInDB = Array.from(localDB.map.values()).some(rec => !rec._gone && !hasFullDetail(rec));
   if (loggedIn && !forceRefresh && localDB.map.size && sessionFullSyncAt && (Date.now() - sessionFullSyncAt < 60000) && !detailMissingInDB) {
     results = buildLocalResults(allSearch);
-    setStatus(`完成 · 本地库 ${localDB.map.size}（1 分钟内已同步）`, results.length);
+    updateFilterStatus(`完成 · 本地库 ${localDB.map.size}（1 分钟内已同步）`);
     $("bar").style.width = "100%";
     notifyStop(); setBusy(false);
     updateLocalDBInfo();
@@ -3126,7 +3213,8 @@ async function doRealtimeSearch(allSearch) {
       }, done => { merchantDone = done; updateMerchantUI(); });
     }
 
-    setStatus(cancel ? `已停止 · 扫描 ${found}` : `完成 · 扫描 ${found}`, results.length);
+    if (cancel) setStatus(`已停止 · 扫描 ${found}`, results.length);
+    else updateFilterStatus(`完成 · 扫描 ${found}`);
     notifyStop();
     setBusy(false);
     renderResults();
@@ -3213,7 +3301,7 @@ function filtered() {
   if ($("zhaixing1") && $("zhaixing1").checked) arr = arr.filter(r => zhaixingCount(r) >= 1);
   if ($("hide-regress") && $("hide-regress").checked) arr = arr.filter(r => !isRegressServer(r));
   if (getAttrConds().length) arr = arr.filter(attrPass);
-  if (getPetAttrConds().length) arr = arr.filter(petAttrPass);
+  if (getPetAttrConds().length || getPetAttrTargets().length) arr = arr.filter(petAttrPass);
   if (stage === "buy") arr = arr.filter(r=>r.status===400);
   if (stage === "announce") arr = arr.filter(r=>r.status===300);
   if (pcSet.size) arr = arr.filter(r=>{
@@ -3306,8 +3394,9 @@ function renderResults() {
           if (isFinite(mn)) emptyMsg = `${ATTR_LABEL[c.k]} 在 ${results.length} 个账号中的范围是 ${mn} ~ ${mx}，当前条件（${c.min ? "≥"+c.min : ""}${c.min && c.max ? "，" : ""}${c.max ? "≤"+c.max : ""}）无命中`;
         }
       }
-      if (!getAttrConds().length && getPetAttrConds().length) {
-        emptyMsg = results.length ? petAttrDiagnose() : "当前没有搜索结果，请先点「开始搜索」加载账号";
+      if (!getAttrConds().length && (getPetAttrConds().length || getPetAttrTargets().length)) {
+        const diag = petAttrDiagnose();
+        emptyMsg = diag || (results.length ? `当前结果中没有同时拥有 ${getPetAttrTargets().join("、")} 的账号` : "当前没有搜索结果，请先点「开始搜索」加载账号");
       }
     }
     box.innerHTML = `<div class="empty">${esc(emptyMsg)}</div>`; return;
@@ -3360,6 +3449,7 @@ function renderResults() {
     const list = card.querySelector(sel);
     if (list) list.style.display = list.style.display === "none" ? "flex" : "none";
   });
+  return arr.length;
 }
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 
@@ -3453,6 +3543,10 @@ function unselectCatalogName(name) {
     const i = list.indexOf(name);
     if (i >= 0) list.splice(i, 1);
   });
+  if (typeof petAttrSyncedKws !== "undefined" && petAttrSyncedKws.includes(name)) {
+    petAttrSyncedKws = petAttrSyncedKws.filter(x => x !== name);
+    savePetAttrSyncedKws();
+  }
   if (!selected.must.includes(name) && !selected.opt.includes(name)) setKwKind(name, null);
   renderCatalog();
 }
@@ -3465,7 +3559,7 @@ function cloudDataUrl() { return (cfg.cloudUrl || "").trim() || DEFAULT_CFG.clou
 
 /* 把数据包里的账号转成 results 结构（与实时搜索一致，复用筛选/排序/渲染） */
 function cloudToResult(a) {
-  const gou = Number(a.gou||0), ying = Number(a.ying||0);
+  const gou = Number(a.gou||0);
   const div = Math.max(1, Number(cfg.discount_div||4500));
   const discount = Math.round(gou/div*100*100)/100;
   const price = Number(a.price||0);
@@ -3505,7 +3599,7 @@ function cloudToResult(a) {
     platform:a.platform, channel:a.channel, fav:a.fav||0, status:a.status,
     lingyun:a.lingyun||0, lingyunLevels:cLv,
     tags:a.tags||[], pets:a.pets||[], clothes:a.clothes||[],
-    gou, ying, discount, net_price:Math.round((price-discount)*100)/100,
+    gou, discount, net_price:Math.round((price-discount)*100)/100,
     n_pets:(a.pets||[]).length, n_clothes:(a.n_fashion||0)+(a.n_weapon||0),
     n_fashion:a.n_fashion||0, n_weapon:a.n_weapon||0,
     emotions:a.emotions||[], titleIds:[],
@@ -3528,7 +3622,7 @@ function runCloudSearch() {
     return mode === "all" ? vals.every(Boolean) : vals.some(Boolean);
   });
   results = arr;
-  setStatus(`云端数据 · 找到了 ${arr.length} 个账号 / 共 ${cloudAccounts.length}`, arr.length);
+  updateFilterStatus(`云端数据 · 共 ${cloudAccounts.length}`, arr.length);
   $("bar").style.width = "100%";
   renderResults(); saveResultCache();
   updateCloudTimeUI();
@@ -3659,16 +3753,23 @@ $("btn-search").onclick = () => {
 };
 $("btn-stop").onclick = () => { cancel=true; toast("已请求停止"); };
 $("btn-pause").onclick = togglePause;
-["stage","pmin","pmax","priceMin","priceMax","emoGt","lyMin","lyMax","sort"].forEach(id=>{
-  $(id).oninput = () => { renderResults(); saveResultCache(); };
-  $(id).onchange = () => {
-    // 切换排序字段时统一恢复降序（↑ 会令命中数量 0 的号排最前，看起来像排序失效）
-    if (id === "sort") { sortDir = "desc"; $("sort-dir").textContent = "↓"; }
-    renderResults(); saveResultCache();
-  };
+/* v16.7：搜索条件页的筛选控件不再逐字符/逐勾选实时重算，统一由「过滤」按钮生效 */
+["stage","pmin","pmax","priceMin","priceMax","emoGt","lyMin","lyMax"].forEach(id=>{
+  $(id).oninput = () => {};
+  $(id).onchange = () => {};
 });
-if ($("zhaixing1")) $("zhaixing1").onchange = () => { renderResults(); saveResultCache(); };
-if ($("hide-regress")) $("hide-regress").onchange = () => { renderResults(); saveResultCache(); };
+if ($("zhaixing1")) $("zhaixing1").onchange = () => {};
+if ($("hide-regress")) $("hide-regress").onchange = () => {};
+if ($("btn-filter")) $("btn-filter").onclick = () => {
+  const n = renderResults(); saveResultCache(); updateFilterStatus("过滤", n);
+  toast("已应用筛选条件");
+};
+/* 排序位于结果区，保持即时生效 */
+$("sort").oninput = () => { renderResults(); saveResultCache(); };
+$("sort").onchange = () => {
+  sortDir = "desc"; $("sort-dir").textContent = "↓";
+  renderResults(); saveResultCache();
+};
 $("sort-dir").onclick = () => {
   sortDir = sortDir === "desc" ? "asc" : "desc";
   $("sort-dir").textContent = sortDir === "desc" ? "↓" : "↑";
@@ -4122,6 +4223,19 @@ if ($("force-retry")) $("force-retry").onclick = () => { if (gateVersion) forceD
   }
   $("app-version").textContent = CUR_VERSION.name+" ("+CUR_VERSION.code+")";
   restoreResultCache();
+  /* v16.5/v16.6：清理旧版误注入的关键词标签；当前二次筛选仍选中的宠物保留同步勾选 */
+  if (Array.isArray(cfg.petAttrSyncedKws) && cfg.petAttrSyncedKws.length) {
+    const activeTargets = new Set((Array.isArray(cfg.petAttrTargets) ? cfg.petAttrTargets : []).map(petBaseNameOf));
+    const stale = cfg.petAttrSyncedKws.filter(k => !activeTargets.has(petBaseNameOf(k)));
+    stale.forEach(k => {
+      const i = selected.must.indexOf(k); if (i >= 0) selected.must.splice(i, 1);
+      const j = keywords.indexOf(k); if (j >= 0) keywords.splice(j, 1);
+      if (!selected.must.includes(k) && !selected.opt.includes(k)) setKwKind(k, null);
+    });
+    cfg.petAttrSyncedKws = cfg.petAttrSyncedKws.filter(k => !stale.includes(k));
+    try { localStorage.setItem("wxs_cfg", JSON.stringify(cfg)); } catch(e) {}
+    if (stale.length) syncFromCatalog();
+  }
   loadLocalDB().then(() => { updateLocalDBInfo(); }).catch(() => {});
   // 价格下限默认值：缓存里没有价格条件时，默认填101（只看101元以上的号）
   if ($("priceMin") && !$("priceMin").value) {

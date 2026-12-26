@@ -12,8 +12,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "16.0"
-    CURRENT_PROJECT_VERSION: "160"
+    MARKETING_VERSION: "16.8"
+    CURRENT_PROJECT_VERSION: "168"
     PRODUCT_BUNDLE_IDENTIFIER: com.wb.wxs.shanyitong
     INFOPLIST_FILE: Resources/Info.plist
     TARGETED_DEVICE_FAMILY: "1,2"

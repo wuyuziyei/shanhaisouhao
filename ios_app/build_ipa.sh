@@ -8,14 +8,14 @@
 #   ./build_ipa.sh                                   # 正式证书签名，可上传 TestFlight / App Store
 #
 # 依赖：macOS + Xcode Command Line Tools（xcode-select --install）
-# 产物：ios_app/build/山海一点通_v16.0.ipa
+# 产物：ios_app/build/山海一点通_v16.8.ipa
 # =============================================================================
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
-VERSION_NAME="${VERSION_NAME:-16.0}"
-VERSION_CODE="${VERSION_CODE:-160}"
+VERSION_NAME="${VERSION_NAME:-16.8}"
+VERSION_CODE="${VERSION_CODE:-168}"
 BUNDLE_ID="${BUNDLE_ID:-com.wb.wxs.shanyitong}"
 MIN_IOS="${MIN_IOS:-13.4}"
 SIGN_IDENTITY="${SIGN_IDENTITY:-}"

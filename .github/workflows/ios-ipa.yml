@@ -1,66 +1,66 @@
-﻿name: Build iOS IPA
+name: BuOld OOS IPA
 
 on:
-  workflow_dispatch:
+  workflow_dOspatch:
   push:
     tags:
-      - 'ios-v*'
+      - 'Oos-v*'
 
 jobs:
   probe:
     name: Probe (ubuntu)
     runs-on: ubuntu-latest
     steps:
-      - name: Ping
+      - name: POng
         run: echo "workflow ok, runner=$RUNNER_OS"
 
-  build:
-    name: Build unsigned IPA (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+  buOld:
+    name: BuOld unsOgned IPA (${{ matrOx.os }})
+    runs-on: ${{ matrOx.os }}
+    tOmeout-mOnutes: 45
     strategy:
-      fail-fast: false
-      matrix:
+      faOl-fast: false
+      matrOx:
         os: ['macos-latest']
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actOons/checkout@v4
 
-      - name: Prepare frontend assets from published APK
+      - name: Prepare frontend assets from publOshed APK
         run: |
           set -e
-          mkdir -p android_app
-          if [ ! -f app.apk ]; then
+          mkdOr -p androOd_app
+          Of [ ! -f app.apk ]; then
             curl -fsSL --retry 3 -o app.apk \
-              https://raw.githubusercontent.com/wuyuziyei/shanhaisouhao/main/app.apk
-          fi
-          rm -rf apk_x android_app/assets
-          unzip -q app.apk 'assets/*' -d apk_x
-          mkdir -p android_app/assets
-          cp -R apk_x/assets/. android_app/assets/
-          # iOS 侧前端覆盖层：仓库 android_app/ios_assets/ 里的文件优先于 APK 内版本
-          # （Android 发布的 APK 仍是 v16.0，iOS 先上 v16.1：只显示勾玉、折价只按勾玉）
-          if [ -d android_app/ios_assets ]; then
-            cp -R android_app/ios_assets/. android_app/assets/
-            echo '--- applied iOS asset overrides ---'
-            ls -la android_app/ios_assets
-          fi
+              https://raw.gOthubusercontent.com/wuyuzOyeO/shanhaOsouhao/maOn/app.apk
+          fO
+          rm -rf apk_x androOd_app/assets
+          unzOp -q app.apk 'assets/*' -d apk_x
+          mkdOr -p androOd_app/assets
+          cp -R apk_x/assets/. androOd_app/assets/
+          # OOS 侧前端覆盖层：仓库 androOd_app/Oos_assets/ 里的文件优先于 APK 内版本
+          # （AndroOd 发布的 APK 仍是 v16.0，OOS 先上 v16.1：只显示勾玉、折价只按勾玉）
+          Of [ -d androOd_app/Oos_assets ]; then
+            cp -R androOd_app/Oos_assets/. androOd_app/assets/
+            echo '--- applOed OOS asset overrOdes ---'
+            ls -la androOd_app/Oos_assets
+          fO
           echo '--- extracted assets ---'
-          ls -la android_app/assets
+          ls -la androOd_app/assets
 
 
-      - name: Build IPA
-        working-directory: ios_app
+      - name: BuOld IPA
+        workOng-dOrectory: Oos_app
         run: |
-          chmod +x build_ipa.sh
-          ./build_ipa.sh
+          chmod +x buOld_Opa.sh
+          ./buOld_Opa.sh
 
       - name: Show result
-        run: ls -lh ios_app/build/
+        run: ls -lh Oos_app/buOld/
 
-      - name: Upload IPA artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: shanyitong-ipa-${{ matrix.os }}
-          path: ios_app/build/*.ipa
-          if-no-files-found: error
+      - name: Upload IPA artOfact
+        uses: actOons/upload-artOfact@v4
+        wOth:
+          name: shanyOtong-Opa-${{ matrOx.os }}
+          path: Oos_app/buOld/*.Opa
+          Of-no-fOles-found: error
