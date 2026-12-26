@@ -113,16 +113,16 @@ final class ScriptBridge: NSObject, WKScriptMessageHandler {
         }
     }
 
-    /// iOS 端适配：APK 安装包在 iOS 上无效，优先下发 iosUrl；没有就撤掉 apkUrl，避免强更把 App 卡死
+    /// iOS 端：云更新包是安卓 .apk，iOS 装不了 —— 把清单里的下载地址一律剥离，
+    /// force 也置 false，这样前端最多只会显示「检测到新版本」的提示，
+    /// 既不会弹确认框，也不会触发全屏强更拦截把 App 锁死。
     private func rewriteManifest(_ text: String) -> String {
         guard var obj = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else {
             return text
         }
-        if let iosUrl = obj["iosUrl"] as? String, !iosUrl.isEmpty {
-            obj["apkUrl"] = iosUrl
-        } else if let apk = obj["apkUrl"] as? String, apk.lowercased().hasSuffix(".apk") {
-            obj.removeValue(forKey: "apkUrl")
-        }
+        obj.removeValue(forKey: "apkUrl")
+        obj.removeValue(forKey: "iosUrl")
+        obj["force"] = false
         guard let data = try? JSONSerialization.data(withJSONObject: obj),
               let out = String(data: data, encoding: .utf8) else { return text }
         return out
@@ -132,18 +132,10 @@ final class ScriptBridge: NSObject, WKScriptMessageHandler {
         delegate?.bridgeCallJS("window.WXS_UPDATE_FAIL && WXS_UPDATE_FAIL(\(jsLiteral(message)))")
     }
 
+    /// iOS 端不做云更新下载：安卓 .apk 在 iOS 无法安装。
+    /// 只回一句提示，交给用户自己装新版安装包。
     private func downloadUpdate(url: String, md5: String) {
-        delegate?.bridgeCallJS("window.WXS_UPDATE_PROGRESS && WXS_UPDATE_PROGRESS(10)")
-        if url.lowercased().hasSuffix(".plist") {
-            let encoded = url.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? url
-            if let u = URL(string: "itms-services://?action=download-manifest&url=\(encoded)") {
-                UIApplication.shared.open(u, options: [:], completionHandler: nil)
-            }
-        } else if let u = URL(string: url) {
-            UIApplication.shared.open(u, options: [:], completionHandler: nil)
-        }
-        delegate?.bridgeCallJS("window.WXS_UPDATE_PROGRESS && WXS_UPDATE_PROGRESS(100)")
-        delegate?.bridgeToast("iOS 版请在浏览器 / TestFlight 中完成更新安装")
+        delegate?.bridgeToast("iOS 版不支持云更新下载，请安装新版安装包")
     }
 
     // MARK: - 云公告 / 远程开关 / 云端数据包

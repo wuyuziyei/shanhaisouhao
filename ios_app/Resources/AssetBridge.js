@@ -365,6 +365,51 @@
     fixGlobalMd5();
   }
 
+  /* ---------------- iOS 云更新：只提示，不下载 ----------------
+   * 云更新包是安卓 .apk，iOS 装不了（原生侧也已把下载地址从清单里剥离）。
+   * 这里接管版本清单回调：发现新版本时只提示，不弹「是否立即下载安装」，
+   * 不触发全屏强更拦截，也不下载任何包。 */
+  function iosUpdateHint() {
+    try {
+      var orig = window.WXS_MANIFEST;
+      if (typeof orig !== 'function') return false;
+      window.WXS_MANIFEST = function (text) {
+        var v = null;
+        try { v = JSON.parse(text); } catch (e) { return; }
+        if (!v) return;
+        var cur = 0, curName = '';
+        try {
+          if (typeof CUR_VERSION !== 'undefined' && CUR_VERSION) {
+            cur = Number(CUR_VERSION.code || 0);
+            curName = String(CUR_VERSION.name || '');
+          }
+        } catch (e) {}
+        var vc = Number(v.versionCode || 0);
+        var vs = String(v.versionName || '');
+        var isNew = vc > cur || (vc === cur && vs && curName && vs !== curName);
+        if (!isNew) { return orig.apply(this, arguments); }
+        var msg = '检测到新版本 ' + (vs || vc) + '，iOS 版需单独安装新包（不自动下载）';
+        try { var el = document.getElementById('update-status'); if (el) el.textContent = msg; } catch (e) {}
+        try { if (window.toast) window.toast(msg); } catch (e) {}
+        try {
+          if (window.__shydtSetDiag) {
+            window.__shydtSetDiag('云端版本 ' + (vs || vc) + '（本机 ' + (curName || cur) + '）\niOS 不做云更新下载，请等待新版安装包');
+          }
+        } catch (e) {}
+        return;
+      };
+      return true;
+    } catch (e) {
+      log('ios update hint failed: ' + (e && e.message));
+      return false;
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', iosUpdateHint);
+  } else {
+    iosUpdateHint();
+  }
+
   /* 一次性重置「已同意条款」标记：用于验证条款弹窗的布局修正。
    * 自己带标记位，只重置一次，同意之后就再也不会弹了。 */
   try {
