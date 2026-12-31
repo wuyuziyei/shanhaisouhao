@@ -382,7 +382,12 @@
     'align-items:stretch!important;}',
     '.first-mask .modal{max-height:none!important;}',
     '.modal-h,.modal-tabs,.modal-f{flex:0 0 auto!important;}',
-    '.modal-body{flex:1 1 auto!important;min-height:0!important;}'
+    '.modal-body{flex:1 1 auto!important;min-height:0!important;}',
+    /* v18.6 iOS 13 兼容：折叠标题栏改用自带 flex 行容器（WebKit 的 summary 当 flex 容器会把子元素竖排） */
+    '.shydt-fold-row{display:flex;align-items:center;width:100%;}',
+    '.shydt-fold-row>.blk-ic{margin-right:8px;}',
+    '.shydt-fold-row>.fold-arrow{margin-left:8px;}',
+    '.shydt-fold-row>.sb-arrow{margin-left:8px;}'
   ].join('');
 
   function injectIOSStyle() {
@@ -645,6 +650,37 @@
     document.addEventListener('DOMContentLoaded', shydtInjectExportCard);
   } else {
     shydtInjectExportCard();
+  }
+
+  /* ---------------- iOS 13 兼容：折叠块标题栏排版 ----------------
+   * v18.6 把「数值区间」「更多条件」「神兵等级」改成了 <details>/<summary>，
+   * 标题栏靠 summary { display:flex } 横排。但 iOS 13 的 WebKit 里 summary 作为
+   * flex 容器会把子元素竖排（图标、标题、箭头各占一行），且 iOS 13.4 还不支持
+   * flex 的 gap —— 标题栏在 iPhone 上就错位了。
+   * 这里不动上游 HTML：把 summary 里的子元素包进一个自己的 flex 行容器，
+   * 行容器是普通元素，flex 在任何 WebKit 上都正常，间距用 margin 补。
+   */
+  function shydtFixFoldHeaders() {
+    try {
+      var sums = document.querySelectorAll('summary.blk-hd, summary.sb-fold-btn');
+      for (var i = 0; i < sums.length; i++) {
+        var sum = sums[i];
+        var first = sum.firstElementChild;
+        if (first && first.className && String(first.className).indexOf('shydt-fold-row') >= 0) continue;
+        var row = document.createElement('span');
+        row.className = 'shydt-fold-row';
+        while (sum.firstChild) row.appendChild(sum.firstChild);
+        sum.appendChild(row);
+      }
+    } catch (e) {
+      log('fix fold headers failed: ' + (e && e.message ? e.message : e));
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', shydtFixFoldHeaders);
+  } else {
+    shydtFixFoldHeaders();
   }
 
   log('bridge ready, store=' + SYNC_OK + ', origin=' + location.origin);
