@@ -1,0 +1,96 @@
+/* ===========================================================
+   山海一点通 · 版式层（三套主题共用）
+   只负责「怎么排」：分组块 / 标签格 / 区间行 / 复选行 / 按钮行
+   配色、圆角、质感由各主题皮肤接管：
+     style.css（经典） · style-desk.css（数据台） · style-mori.css（森屿）
+   =========================================================== */
+
+/* ── 分组块：把长表单切成若干语义块 ───────────────── */
+.blk{margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}
+.card>h2+.blk{margin-top:2px;padding-top:0;border-top:0}
+.blk-hd{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:13px;font-weight:700;color:var(--text)}
+.blk-ic{display:inline-flex;align-items:center;justify-content:center;flex:0 0 24px;width:24px;height:24px;border-radius:8px;background:#e8f0ff;color:var(--primary);font-size:13px;font-style:normal;font-weight:700;line-height:1}
+.blk-tip{margin-left:auto;font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.02em}
+.blk>.row{margin-top:9px}
+.blk>.seg{margin-top:0}
+
+/* ── 标签格：阶段 / 平台 / 区服 ───────────────────── */
+.f-grid{display:grid;gap:8px}
+.f-grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.f-grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.f-cell{display:flex;flex-direction:column;gap:5px;min-width:0}
+.f-cell-lb{font-size:11px;color:var(--muted);letter-spacing:.08em;padding-left:3px}
+.f-cell select,.f-cell input{padding:11px 8px;font-size:13px}
+.f-cell .btn{width:100%;min-width:0;padding:11px 4px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ── 区间行：标签在左，下限/上限成对在右 ───────────── */
+.f-ranges{display:flex;flex-direction:column;gap:8px}
+.f-range{display:flex;align-items:center;gap:8px}
+.f-range-lb{flex:0 0 54px;font-size:12px;color:var(--muted);text-align:right;line-height:1.25}
+.f-ips{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.f-range-single .f-ips{grid-template-columns:1fr}
+.f-ips input{text-align:center;font-size:14px;padding:11px 6px}
+
+/* ── 复选行 ─────────────────────────────────────── */
+.f-checks{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.f-checks .f-check{display:flex;align-items:center;gap:9px;margin:0;padding:10px 12px;border-radius:12px;background:rgba(148,163,184,.14);font-size:12px;font-weight:600;color:var(--text);cursor:pointer}
+.f-check input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:0 0 18px;width:18px;height:18px;min-width:18px;margin:0;padding:0;border:1.5px solid rgba(100,116,139,.55);border-radius:6px;background:#fff;position:relative;cursor:pointer;transition:background .15s,border-color .15s}
+.f-check input[type=checkbox]:checked{background:var(--primary);border-color:var(--primary)}
+.f-check input[type=checkbox]:checked:after{content:"";position:absolute;left:5px;top:1px;width:4px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+
+/* ── 按钮行 ─────────────────────────────────────── */
+.f-main{padding:14px;font-size:15px;letter-spacing:.04em}
+.f-2col{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.f-2col .btn{min-width:0;padding:11px 6px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.f-apply{margin-top:12px;padding:13px;font-size:15px}
+
+/* ── 说明文字 ───────────────────────────────────── */
+.f-note{font-size:11px;color:var(--muted);margin-top:9px;line-height:1.7}
+.f-note-hl{color:var(--primary)}
+/* v18.6：数值区间 / 更多条件折叠块 */
+.blk-fold>summary.blk-hd{list-style:none;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.blk-fold>summary.blk-hd::-webkit-details-marker{display:none}
+.blk-fold .fold-arrow{margin-left:8px;font-size:11px;color:var(--muted);flex:0 0 auto;transition:transform .18s}
+.blk-fold .fold-arrow.align-right{margin-left:auto}
+.blk-fold[open] .fold-arrow{transform:rotate(180deg)}
+.blk-fold[open]>summary.blk-hd{margin-bottom:10px}
+.blk-fold:not([open])>summary.blk-hd{margin-bottom:0}
+/* v18.4~v18.5：全局悬浮「↑」回顶按钮，页面滚下去后右下角始终可见（位于底部导航上方） */
+.back-top-fab{position:fixed;right:14px;bottom:calc(82px + env(safe-area-inset-bottom,0px));z-index:45;width:44px;height:44px;border-radius:50%;border:1px solid var(--m-line,rgba(148,163,184,.35));background:var(--m-card,#fff);color:var(--primary,#1677ff);box-shadow:0 6px 18px rgba(15,23,42,.18);display:none;align-items:center;justify-content:center;font-size:22px;font-weight:800;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.back-top-fab.show{display:flex}
+.back-top-fab:active{transform:scale(.94)}
+
+/* ── 搜索结果头部：窄屏时状态与排序分行，别挤成两列 ───── */
+@media (max-width:719px){
+  .stats{flex-wrap:wrap;row-gap:8px}
+  .status-box{flex:1 1 100%}
+  #sort-wrap{flex:1 1 100%;display:flex;align-items:center;gap:6px}
+  #sort-wrap #sort{flex:1;min-width:0}
+}
+
+/* ── 宠物年份徽标：进指标区网格 ─────────────────── */
+.rgrid .yr-pet-row{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:6px}
+
+/* ── 战力 ≥18w：八万年 / 五万年 / 三万年徽标粉色炫彩 ── */
+.yr-pet-row.hp .yr-pet-badge{
+  background:linear-gradient(110deg,#ffd9e1,#f4879c,#cf4f6d,#f7a7b8,#f4879c,#ffd9e1);
+  background-size:240% 100%;color:#fff;font-weight:900;
+  border:1px solid rgba(207,79,109,.45);
+  box-shadow:0 3px 10px -7px rgba(207,79,109,.55);
+  animation:rfShine 2.2s linear infinite;
+}
+body.no-fx .yr-pet-row.hp .yr-pet-badge{
+  background:#fff1f2;color:#be123c;border:1px solid #fecdd3;box-shadow:none;animation:none;
+}
+/* ===== 卡片头第二行：回归服标记 + 可还价价签（v17.9） ===== */
+/* 回归服标记从区服行挪到可还价左侧，同一行右对齐：
+   位置不再随区服号 / 渠道文字的长短变化，也不会被其它元素挤动；
+   两个标签都设成不压缩、不换行，避免被挤成竖条。 */
+.price-bottom{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:1px;flex-wrap:nowrap;min-width:0}
+.price-box .price-bottom>.bargain-tag{align-self:center;margin-top:0;flex:0 0 auto;white-space:nowrap}
+.price-box .price-bottom>.regress-tag{align-self:center;margin-left:0;flex:0 0 auto;white-space:nowrap}
+/* ===== v17.9：搜索框内置的 × 清空按钮不再贴着输入框右边框 ===== */
+/* 原来 right:6~8px，× 字形几乎压在输入框描边上（实测只差 2px）；
+   这里内收到 12px 并让字形在自己的 30px 方框里居中，输入框文字留出更多安全边距。 */
+.cat-search-clear{right:25px !important;top:0 !important;bottom:0 !important;height:auto !important;transform:none !important;padding-top:9.5px !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;text-align:center !important}
+.cat-search-wrap input{padding-right:44px}

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>QQ 扫码登录</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f3f5f9;color:#0f172a}
+  .wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:26px 16px 30px}
+  .title{font-size:19px;font-weight:800;margin:4px 0 4px}
+  .sub{font-size:12px;color:#64748b;margin-bottom:16px;text-align:center;line-height:1.6}
+  .qr-card{background:#fff;border-radius:18px;padding:16px;box-shadow:0 10px 30px rgba(15,23,42,.12);display:flex;flex-direction:column;align-items:center}
+  .qr-card img{width:222px;height:222px;display:block;image-rendering:pixelated;background:#fff}
+  .qr-status{font-size:12px;color:#475569;margin-top:12px;max-width:240px;text-align:center;line-height:1.5}
+  .overlay-hint{display:none;background:#fff;border-radius:16px;padding:18px 16px;box-shadow:0 10px 30px rgba(15,23,42,.10);font-size:13px;color:#334155;line-height:1.8;text-align:center;max-width:300px}
+  .overlay-hint b{color:#ef4444}
+  .overlay-hint .st{font-size:12px;color:#64748b;margin-top:4px}
+  body.mode-overlay .overlay-hint{display:block}
+  body.mode-overlay #qrCard{display:none}
+  .steps{margin-top:18px;background:#fff;border-radius:14px;padding:14px 16px;width:100%;max-width:340px;box-shadow:0 4px 14px rgba(15,23,42,.05)}
+  .steps h3{margin:0 0 8px;font-size:13px;color:#0f172a}
+  .steps ol{margin:0;padding-left:18px;font-size:12px;color:#475569;line-height:1.9}
+  .steps b{color:#ef4444}
+  .btns{display:flex;gap:10px;margin-top:18px;width:100%;max-width:340px}
+  .btn{flex:1;border:0;border-radius:12px;padding:12px 0;font-size:14px;font-weight:700;cursor:pointer}
+  .btn-main{background:#1677ff;color:#fff}
+  .btn-save{background:#10b981;color:#fff}
+  .btn-ghost{background:#e2e8f0;color:#334155}
+  .btns .btn{font-size:13px;padding:12px 0}
+</style>
+</head>
+<body class="mode-inline">
+<div class="wrap">
+  <div class="title">QQ 扫码登录</div>
+  <div class="sub">二维码不会刷新 · 可截屏后用 QQ 扫一扫从相册识别</div>
+
+  <div class="qr-card" id="qrCard">
+    <img id="qrImg" alt="二维码">
+    <div class="qr-status" id="status">正在获取二维码…</div>
+  </div>
+
+  <div class="overlay-hint" id="overlayHint">
+    扫码状态与按钮已显示在<b>悬浮窗</b>（不显示二维码、保持会话不刷新）<br>
+    点悬浮窗「<b>存图</b>」保存二维码，再用 QQ 扫一扫 → 相册选图
+    <div class="st" id="status2">正在获取二维码…</div>
+  </div>
+
+  <div class="steps">
+    <h3>扫码步骤</h3>
+    <ol>
+      <li><b>存图</b>：点下方「保存到相册」（或直接截屏）</li>
+      <li>打开手机 QQ → 右上角「+」→ <b>扫一扫</b> → 右下角相册 → 选刚才保存的二维码</li>
+      <li>在 QQ 里点 <b>确认登录</b>，回到本 App 自动登录成功</li>
+    </ol>
+  </div>
+
+  <div class="btns">
+    <button class="btn btn-save" onclick="AndroidLogin.saveQr()">保存到相册</button>
+    <button class="btn btn-main" onclick="AndroidLogin.refreshQr()">刷新</button>
+    <button class="btn btn-ghost" onclick="AndroidLogin.closeLogin()">取消</button>
+  </div>
+</div>
+<script>
+window.WXS_QR_SHOW = function(dataUrl, mode, status){
+  var img = document.getElementById('qrImg');
+  if (dataUrl) img.src = dataUrl;
+  document.body.className = (mode === 'overlay') ? 'mode-overlay' : 'mode-inline';
+  window.WXS_QR_STATUS(status || '等待扫码');
+};
+window.WXS_QR_STATUS = function(status){
+  status = status || '';
+  var a = document.getElementById('status'); if (a) a.textContent = status;
+  var b = document.getElementById('status2'); if (b) b.textContent = status;
+};
+</script>
+</body>
+</html>

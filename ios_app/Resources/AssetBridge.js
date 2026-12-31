@@ -18,6 +18,8 @@
   var CFG = window.__SHYDT_CONFIG__ || {};
   var LOCAL_DB = 'wxs_local_db.json';
   var SEARCH_CACHE = 'wxs_search_cache.json';
+  /* v18.6：登录态独立文件（对齐安卓 getFilesDir()/login_state.json） */
+  var LOGIN_STATE = 'login_state.json';
   var STORE = '/__store/';
 
   function log(msg) {
@@ -192,6 +194,8 @@
     exitApp: function () { post('exitApp', []); },
     copyText: function (text) { post('copyText', [String(text === undefined || text === null ? '' : text)]); },
     openExternal: function (url) { post('openExternal', [String(url || '')]); },
+    /* 设置页「导出日志」：把收集好的文本交给原生，原生写文件并弹系统分享面板 */
+    exportLog: function (text) { post('exportLog', [String(text === undefined || text === null ? '' : text)]); },
     openDetailWithLogin: function (url, openid, token, appid, acctype) {
       post('openDetailWithLogin', [
         String(url || ''), String(openid || ''), String(token || ''),
@@ -334,7 +338,25 @@
     loginResult: function (json) {
       post('loginResult', [typeof json === 'string' ? json : JSON.stringify(json)]);
     },
-    closeLogin: function () { post('closeLogin', []); }
+    closeLogin: function () { post('closeLogin', []); },
+
+    /* v18.6：登录态独立文件 —— 覆盖安装 / 更新后免重新扫码。
+     * readLoginState 必须同步返回（安卓是同步读文件），所以走本地服务同步 XHR。 */
+    saveLoginState: function (json) {
+      if (!SYNC_OK) return;
+      var text = (typeof json === 'string') ? json : JSON.stringify(json || {});
+      storePost('save_start', { name: LOGIN_STATE });
+      storePost('save_chunk', { name: LOGIN_STATE }, text);
+      storePost('save_end', { name: LOGIN_STATE });
+    },
+    readLoginState: function () {
+      if (!SYNC_OK) return '';
+      return storeGet('readall_start', { name: LOGIN_STATE }) || '';
+    },
+    clearLoginState: function () {
+      if (!SYNC_OK) return;
+      storeGet('clear', { name: LOGIN_STATE });
+    }
   };
 
   window.AndroidUpdate = update;
@@ -519,6 +541,111 @@
     }
   }
   diagHookFetch();
+
+  /* ---------------- 设置页「导出日志」（v18.6 iOS 端自研） ----------------
+   * 安卓 v18.6 还没有这个功能，iOS 侧自己加：
+   *   设置页注入「导出日志」按钮 → 收集前端诊断 + 本地服务端日志
+   *   → postMessage 给原生 → 原生写 txt 文件并弹系统分享面板（可存「文件」/直接发送）。
+   * 日志里不含明文 token（只记位数），openid 只留前 8 位。 */
+  var SHYDT_NL = String.fromCharCode(10);
+
+  function shydtExportHeader() {
+    var out = [];
+    function put(k, v) { out.push(k + ': ' + v); }
+    try { put('导出时间', new Date().toLocaleString()); } catch (e) {}
+    try { put('App 版本', (window.AndroidUpdate && window.AndroidUpdate.appVersion) ? window.AndroidUpdate.appVersion() : '?'); } catch (e) {}
+    try { put('前端版本', (typeof CUR_VERSION !== 'undefined' && CUR_VERSION) ? (String(CUR_VERSION.name) + ' / ' + String(CUR_VERSION.code)) : '?'); } catch (e) {}
+    try { put('页面地址', location.href); } catch (e) {}
+    try { put('UA', navigator.userAgent); } catch (e) {}
+    try { put('登录态', diagLoginState()); } catch (e) {}
+    try { put('本地服务', SYNC_OK ? '可用' : '不可用'); } catch (e) {}
+    return out.join(SHYDT_NL);
+  }
+
+  function shydtExportBody(serverLog) {
+    var text = '==== 前端信息 ====' + SHYDT_NL + shydtExportHeader();
+    text += SHYDT_NL + SHYDT_NL + '==== 接口诊断面板 ====' + SHYDT_NL + String(window.__shydtDiag || '(空)');
+    text += SHYDT_NL + SHYDT_NL + '==== 本地服务端日志 ====' + SHYDT_NL + String(serverLog || '(空)');
+    return text;
+  }
+
+  function shydtDoExport(btn, st) {
+    if (btn) btn.disabled = true;
+    if (st) st.textContent = '正在收集日志…';
+    function done(serverLog) {
+      var body = shydtExportBody(serverLog);
+      if (window.AndroidUpdate && window.AndroidUpdate.exportLog) window.AndroidUpdate.exportLog(body);
+      else post('exportLog', [body]);
+      if (btn) btn.disabled = false;
+    }
+    try {
+      originFetch('/__diag').then(function (r) { return r.text(); }).then(function (t) {
+        done(String(t || ''));
+      }).catch(function (e) {
+        done('(读取失败: ' + (e && e.message ? e.message : e) + ')');
+      });
+    } catch (e) {
+      done('(读取失败)');
+    }
+    try { if (window.__shydtSetDiag) window.__shydtSetDiag('已请求导出日志'); } catch (e) {}
+  }
+
+  window.__shydtExportLogDone = function (name) {
+    try {
+      var st = document.getElementById('export-log-status');
+      if (st) st.textContent = '日志已生成：' + name + '（在分享面板里保存或发送）';
+    } catch (e) {}
+  };
+  window.__shydtExportLogFail = function () {
+    try {
+      var st = document.getElementById('export-log-status');
+      if (st) st.textContent = '日志生成失败，请看提示';
+    } catch (e) {}
+  };
+
+  /* 把「日志与诊断」卡片插进设置页（云更新卡片之后） */
+  function shydtInjectExportCard() {
+    try {
+      if (!LOCAL_ORIGIN) return false;
+      var page = document.getElementById('page-settings');
+      if (!page) return false;
+      if (document.getElementById('shydt-export-card')) return true;
+      var card = document.createElement('div');
+      card.className = 'card';
+      card.id = 'shydt-export-card';
+      var h = document.createElement('h2');
+      h.textContent = '日志与诊断';
+      var row = document.createElement('div');
+      row.className = 'row';
+      var btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.id = 'btn-export-log';
+      btn.textContent = '导出日志';
+      var st = document.createElement('div');
+      st.id = 'export-log-status';
+      st.style.cssText = 'font-size:11px;color:var(--m-ink3,var(--muted));margin-top:8px;line-height:1.6';
+      st.textContent = '把本机运行日志、接口诊断与设备信息导出成文本文件，方便反馈问题。';
+      row.appendChild(btn);
+      card.appendChild(h);
+      card.appendChild(row);
+      card.appendChild(st);
+      var anchor = document.getElementById('btn-check-update');
+      var host = (anchor && anchor.closest) ? anchor.closest('.card') : null;
+      if (host && host.parentNode) host.parentNode.insertBefore(card, host.nextSibling);
+      else page.appendChild(card);
+      btn.addEventListener('click', function () { shydtDoExport(btn, st); });
+      return true;
+    } catch (e) {
+      log('inject export card failed: ' + (e && e.message ? e.message : e));
+      return false;
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', shydtInjectExportCard);
+  } else {
+    shydtInjectExportCard();
+  }
 
   log('bridge ready, store=' + SYNC_OK + ', origin=' + location.origin);
 })();

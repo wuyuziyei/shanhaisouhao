@@ -5,6 +5,22 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>山海一点通</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style-layout.css">
+<link rel="stylesheet" href="style-desk.css">
+<link rel="stylesheet" href="style-mori.css">
+<link rel="stylesheet" href="style-sakura.css">
+<script>
+/* 首帧前决定界面主题，避免先闪一下另一套样式 */
+(function(){
+  try{
+    var c = JSON.parse(localStorage.getItem("wxs_cfg") || "{}");
+    var t = c.theme || "mori";
+    if (t === "mori") document.documentElement.classList.add("theme-mori");
+    else if (t === "desk") document.documentElement.classList.add("theme-desk");
+    else if (t === "sakura") document.documentElement.classList.add("theme-sakura");
+  }catch(e){ document.documentElement.classList.add("theme-mori"); }
+})();
+</script>
 <script>
 /* 首帧前决定是否显示开屏，避免先闪一下主界面 */
 (function(){
@@ -49,87 +65,137 @@
   <section class="page" id="page-search">
     <div class="card">
       <h2>搜索条件</h2>
-      <!-- 自定义关键词区（默认隐藏，设置里开启后显示） -->
+      <!-- ① 关键词 -->
+      <div class="blk">
+        <div class="blk-hd"><i class="blk-ic">✿</i>关键词</div>
       <div id="custom-kw-area" style="display:none">
         <label>必须有（用逗号 / 空格分开）</label>
         <div class="row">
-          <input id="kw" placeholder="宠物/外观/情绪/称号/头像框名称，如：天狐 应龙">
+          <div class="cat-search-wrap"><input id="kw" placeholder="宠物/外观/情绪/称号/头像框名称，如：天狐 应龙"><button type="button" class="cat-search-clear" data-clear="kw" title="清空" style="display:none">×</button></div>
           <button class="btn secondary" id="btn-add-kw" style="flex:0 0 64px">添加</button>
         </div>
         <div class="chips" id="kw-chips"></div>
         <label>附带拥有（选填，有更好）</label>
         <div class="row">
-          <input id="opt" placeholder="例如：八万年·螭吻">
+          <div class="cat-search-wrap"><input id="opt" placeholder="例如：八万年·螭吻"><button type="button" class="cat-search-clear" data-clear="opt" title="清空" style="display:none">×</button></div>
           <button class="btn secondary" id="btn-add-opt" style="flex:0 0 64px">添加</button>
         </div>
         <div class="chips" id="opt-chips"></div>
       </div>
-      <!-- 默认展示：去图鉴选择关键词 -->
       <div id="goto-catalog-area">
         <button class="btn secondary goto-catalog-btn" id="btn-goto-catalog">去选择搜号关键词 →</button>
         <div class="chips" id="selected-kw-chips"></div>
-        <div id="selected-kw-summary" style="font-size:11px;color:var(--muted);margin-top:6px;text-align:center">在图鉴里勾选宠物/外观/情绪，关键词会自动带到这里</div>
+        <div id="selected-kw-summary" style="font-size:11px;color:var(--m-ink3,var(--muted));margin-top:6px;text-align:center">在图鉴里勾选宠物/外观/情绪，关键词会自动带到这里</div>
       </div>
-      <div class="seg" id="search-mode-seg" style="margin-top:12px">
-        <button class="on" data-smode="local">⚡ 本地快速搜索</button>
-        <button data-smode="realtime">实时搜索</button>
       </div>
-      <div id="cloud-time" style="display:none;font-size:11px;color:var(--muted);text-align:center;margin-top:6px">云端数据未载入</div>
-      <div class="row" style="margin-top:8px">
-        <button class="btn" id="btn-search">开始搜索</button>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <button class="btn secondary" id="btn-pause" disabled>暂停搜索</button>
-        <button class="btn red" id="btn-stop" disabled>停止</button>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <button class="btn" id="btn-retry-failed" style="display:none">失败重试</button>
-      </div>
-      <div id="local-db-info" style="font-size:11px;color:var(--muted);text-align:center;margin-top:6px">本地库：载入中…</div>
-      <div class="row">
-        <select id="stage"><option value="all">全部阶段</option><option value="buy">购买期</option><option value="announce">公示期</option></select>
-        <input id="pc" type="hidden" value="all">
-        <button class="btn secondary pc-btn" id="pc-btn" style="flex:1">全部平台</button>
-      </div>
-      <div class="row">
-        <input id="zone" type="hidden" value="all">
-        <button class="btn secondary pc-btn" id="zone-btn" style="flex:1">全部区服</button>
-      </div>
-      <div class="row">
-        <input id="pmin" placeholder="战力≥">
-        <input id="pmax" placeholder="战力≤">
-      </div>
-      <div class="row" style="margin-top:8px">
-        <input id="priceMin" placeholder="价格≥">
-        <input id="priceMax" placeholder="价格≤">
-      </div>
-      <div class="row" style="margin-top:8px">
-        <input id="emoGt" type="number" inputmode="numeric" min="0" placeholder="情绪数量＞（如 3，留空不限）">
-      </div>
-      <div class="row" style="margin-top:8px">
-        <input id="lyMin" type="number" inputmode="numeric" min="0" max="42" placeholder="元素灵韵等级≥">
-        <input id="lyMax" type="number" inputmode="numeric" min="0" max="42" placeholder="元素灵韵等级≤">
-      </div>
-      <div style="font-size:11px;color:var(--muted);margin-top:4px;text-align:center">元素灵韵等级＝6 个灵韵位合计（每槽最高 7 级，满分 42），如填 30 只看合计≥30 级，留空不限</div>
-      <div class="row" style="margin-top:8px">
-        <button class="btn secondary" id="btn-attr" style="flex:1">人物属性筛选<span id="attr-count" style="display:none;color:var(--primary);font-weight:700"></span></button>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <button class="btn secondary" id="btn-petattr" style="flex:1">宠物属性筛选<span id="petattr-count" style="display:none;color:var(--primary);font-weight:700"></span></button>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text);flex:1"><input type="checkbox" id="zhaixing1" style="width:16px;height:16px;accent-color:var(--primary)">必有一个及以上摘星侍从</label>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text);flex:1"><input type="checkbox" id="hide-regress" style="width:16px;height:16px;accent-color:var(--primary)">屏蔽回归服</label>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <button class="btn" id="btn-filter" style="flex:1">过滤</button>
-      </div>
-    </div>
 
+      <!-- ② 搜索方式 -->
+      <div class="blk">
+        <div class="blk-hd"><i class="blk-ic">⚡</i>搜索方式</div>
+        <div class="seg" id="search-mode-seg">
+          <button class="on" data-smode="local">⚡ 本地快速搜索</button>
+          <button data-smode="realtime">实时搜索</button>
+        </div>
+        <div id="cloud-time" style="display:none;font-size:11px;color:var(--m-ink3,var(--muted));text-align:center;margin-top:6px">云端数据未载入</div>
+        <div class="row"><button class="btn f-main" id="btn-search">开始搜索</button></div>
+        <div class="row">
+          <button class="btn secondary" id="btn-pause" disabled>暂停搜索</button>
+          <button class="btn red" id="btn-stop" disabled>停止</button>
+        </div>
+        <div class="row"><button class="btn" id="btn-retry-failed" style="display:none">失败重试</button></div>
+        <div id="local-db-info" style="font-size:11px;color:var(--m-ink3,var(--muted));text-align:center;margin-top:8px">本地库：载入中…</div>
+      </div>
+
+      <!-- ③ 范围筛选 -->
+      <div class="blk">
+        <div class="blk-hd"><i class="blk-ic">◎</i>范围筛选</div>
+        <div class="f-grid f-grid-3">
+          <div class="f-cell">
+            <span class="f-cell-lb">阶段</span>
+            <select id="stage"><option value="all">全部阶段</option><option value="buy">购买期</option><option value="announce">公示期</option></select>
+          </div>
+          <div class="f-cell">
+            <span class="f-cell-lb">平台</span>
+            <input id="pc" type="hidden" value="all">
+            <button class="btn secondary pc-btn" id="pc-btn">全部平台</button>
+          </div>
+          <div class="f-cell">
+            <span class="f-cell-lb">区服</span>
+            <input id="zone" type="hidden" value="all">
+            <button class="btn secondary pc-btn" id="zone-btn">全部区服</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ④ 数值区间（折叠状态持久化） -->
+      <details class="blk blk-fold" id="fold-ranges" data-fold="ranges">
+        <summary class="blk-hd"><i class="blk-ic">≣</i>数值区间<span class="blk-tip">留空即不限</span><span class="fold-arrow">▾</span></summary>
+        <div class="f-ranges">
+          <div class="f-range">
+            <div class="f-range-lb">战力</div>
+            <div class="f-ips">
+              <input id="pmin" placeholder="≥ 下限" inputmode="numeric">
+              <input id="pmax" placeholder="≤ 上限" inputmode="numeric">
+            </div>
+          </div>
+          <div class="f-range">
+            <div class="f-range-lb">价格</div>
+            <div class="f-ips">
+              <input id="priceMin" placeholder="≥ 下限" inputmode="numeric">
+              <input id="priceMax" placeholder="≤ 上限" inputmode="numeric">
+            </div>
+          </div>
+          <div class="f-range f-range-single">
+            <div class="f-range-lb">情绪数量</div>
+            <div class="f-ips">
+              <input id="emoGt" type="number" inputmode="numeric" min="0" placeholder="＞ 下限（如 3）">
+            </div>
+          </div>
+          <div class="f-range">
+            <div class="f-range-lb">神兽数量</div>
+            <div class="f-ips">
+              <input id="godMin" type="number" inputmode="numeric" min="0" placeholder="≥ 下限">
+              <input id="godMax" type="number" inputmode="numeric" min="0" placeholder="≤ 上限">
+            </div>
+          </div>
+          <div class="f-range">
+            <div class="f-range-lb">灵韵等级</div>
+            <div class="f-ips">
+              <input id="lyMin" type="number" inputmode="numeric" min="0" max="42" placeholder="≥ 下限">
+              <input id="lyMax" type="number" inputmode="numeric" min="0" max="42" placeholder="≤ 上限">
+            </div>
+          </div>
+        </div>
+        <div class="f-note">元素灵韵等级＝6 个灵韵位合计（每槽最高 7 级，满分 42），如填 30 只看合计≥30 级，留空不限</div>
+        <div class="f-note f-note-hl">填写说明：≥ 为大于等于（下限），≤ 为小于等于（上限）；两栏都填时「下限」必须小于「上限」。战力≥下限 / 战力≤上限 同理，价格、神兽、灵韵都是「下限 / 上限」两格填写。</div>
+      </details>
+
+      <!-- ⑤ 更多条件（折叠状态持久化） -->
+      <details class="blk blk-fold" id="fold-more" data-fold="more">
+        <summary class="blk-hd"><i class="blk-ic">⚙</i>更多条件<span class="fold-arrow align-right">▾</span></summary>
+      <details class="sb-fold" id="sb-fold">
+        <summary class="btn secondary sb-fold-btn" style="width:100%;margin-top:8px">神兵等级筛选<span id="sb-count" style="display:none;color:var(--primary);font-weight:700"></span><span style="margin-left:auto;display:flex;align-items:center;gap:8px"><button type="button" class="sb-clear-btn" id="sb-clear">清空</button><span class="sb-arrow">▾</span></span></summary>
+        <div class="sb-fold-body">
+          <div style="font-size:11px;color:var(--m-ink3,var(--muted));margin:6px 0 2px;text-align:center">装备道具 → 武器，四件分别填 ≥下限 / ≤上限，下限须小于上限，留空不限</div>
+          <div class="row" style="margin-top:6px"><span style="flex:0 0 76px;font-size:12px;color:var(--text)">轩辕剑</span><input id="sb_xy_min" type="number" inputmode="numeric" min="0" placeholder="≥下限"><input id="sb_xy_max" type="number" inputmode="numeric" min="0" placeholder="≤上限"></div>
+          <div class="row" style="margin-top:6px"><span style="flex:0 0 76px;font-size:12px;color:var(--text)">神农鼎</span><input id="sb_sn_min" type="number" inputmode="numeric" min="0" placeholder="≥下限"><input id="sb_sn_max" type="number" inputmode="numeric" min="0" placeholder="≤上限"></div>
+          <div class="row" style="margin-top:6px"><span style="flex:0 0 76px;font-size:12px;color:var(--text)">祝融火</span><input id="sb_zr_min" type="number" inputmode="numeric" min="0" placeholder="≥下限"><input id="sb_zr_max" type="number" inputmode="numeric" min="0" placeholder="≤上限"></div>
+          <div class="row" style="margin-top:6px"><span style="flex:0 0 76px;font-size:12px;color:var(--text)">蚩尤旗</span><input id="sb_cy_min" type="number" inputmode="numeric" min="0" placeholder="≥下限"><input id="sb_cy_max" type="number" inputmode="numeric" min="0" placeholder="≤上限"></div>
+        </div>
+      </details>
+        <div class="f-2col">
+          <button class="btn secondary" id="btn-attr">人物属性筛选<span id="attr-count" style="display:none;color:var(--primary);font-weight:700"></span></button>
+          <button class="btn secondary" id="btn-petattr">宠物属性筛选<span id="petattr-count" style="display:none;color:var(--primary);font-weight:700"></span></button>
+        </div>
+        <div class="f-checks">
+          <label class="f-check"><input type="checkbox" id="zhaixing1">必有一个及以上摘星侍从</label>
+          <label class="f-check"><input type="checkbox" id="hide-regress">屏蔽回归服</label>
+        </div>
+      </details>
+      <div class="row"><button class="btn f-apply" id="btn-filter">过滤</button></div>
+    </div>
     <div class="card">
-      <h2>搜索结果</h2>
+      <h2>搜索结果<button class="btn secondary" id="btn-clear-results" style="margin-left:auto;padding:4px 10px;font-size:11px">清空搜索结果</button></h2>
       <div class="stats"><span class="status-box"><span id="status">就绪</span><span id="hit-count" class="hit-count"></span></span><span id="sort-wrap">排序：<select id="sort" style="width:auto;padding:5px 8px"><option value="price" selected>价格</option><option value="netprice">折后价</option><option value="discount">折价</option><option value="jade">勾玉</option><option value="lingyun">元素灵蕴</option><option value="emotions">情绪数量</option><option value="nclothes">时装+幻兵</option><option value="fav">收藏</option><option value="power">战力</option><option value="level">等级</option><option value="saletime">在售剩余</option><option value="announcetime">公示剩余</option><option value="hits">命中数量</option></select><button id="sort-dir" class="btn secondary" style="flex:0 0 38px;padding:5px 6px;margin-left:4px">↓</button></span></div>
       <div class="progress"><i id="bar"></i></div>
       <div id="results"><div class="empty">点“开始搜索”</div></div>
@@ -192,11 +258,12 @@
   <section class="page" id="page-settings">
     <div class="card">
       <h2>显示与搜索</h2>
+      <div class="switch"><span>界面主题<br><small style="color:var(--m-ink3,var(--muted));font-size:11px">「森屿」是森系玻璃风，「樱花」是樱粉风，「数据台」是台账风，「经典」是原来的界面</small></span><select id="cfg-theme" style="width:auto;padding:5px 8px"><option value="mori">森屿</option><option value="sakura">樱花</option><option value="desk">数据台</option><option value="classic">经典</option></select></div>
       <div class="switch"><span>显示商户号异常账号（可能买不了）</span><input type="checkbox" id="cfg-abnormal"></div>
       <div class="switch"><span>显示商品SN</span><input type="checkbox" id="cfg-sn"></div>
-      <div class="switch"><span>匹配模式<br><small id="cfg-match-mode-hint" style="color:var(--muted);font-size:11px">全部命中：所选关键词都要有才算命中</small></span><select id="cfg-match-mode" style="width:auto;padding:5px 8px"><option value="all">全部命中</option><option value="any">任一命中</option></select></div>
-      <div class="switch"><span>屏蔽特效<br><small style="color:var(--muted);font-size:11px">关闭卡片炫彩流光、渐变与跳动动画，仅保留纯色与文字信息</small></span><input type="checkbox" id="cfg-no-fx"></div>
-      <div class="switch"><span>开启自定义输入关键词<br><small style="color:var(--muted);font-size:11px">默认关闭，通过图鉴勾选关键词</small></span><input type="checkbox" id="cfg-custom-kw"></div>
+      <div class="switch"><span>匹配模式<br><small id="cfg-match-mode-hint" style="color:var(--m-ink3,var(--muted));font-size:11px">全部命中：所选关键词都要有才算命中</small></span><select id="cfg-match-mode" style="width:auto;padding:5px 8px"><option value="all">全部命中</option><option value="any">任一命中</option></select></div>
+      <div class="switch"><span>屏蔽特效<br><small style="color:var(--m-ink3,var(--muted));font-size:11px">关闭卡片炫彩流光、渐变与跳动动画，仅保留纯色与文字信息</small></span><input type="checkbox" id="cfg-no-fx"></div>
+      <div class="switch"><span>开启自定义输入关键词<br><small style="color:var(--m-ink3,var(--muted));font-size:11px">默认关闭，通过图鉴勾选关键词</small></span><input type="checkbox" id="cfg-custom-kw"></div>
       <div class="switch"><span>并发数（建议32）</span><input id="cfg-workers" type="number" min="1" max="64" value="32" style="width:80px"></div>
       <div class="switch"><span>扫描页数（0=全部）</span><input id="cfg-pages" type="number" min="0" value="0" style="width:80px"></div>
       <div class="switch"><span>勾玉折价基数（默认4500）</span><input id="cfg-discount-div" type="number" min="1" value="4500" style="width:100px"></div>
@@ -204,24 +271,24 @@
       <div class="row" style="margin-top:12px"><button class="btn green" id="btn-save-cfg">保存设置</button><button class="btn secondary" id="btn-reset-cfg">恢复默认</button></div>
       <div class="row" style="margin-top:8px"><button class="btn secondary" id="btn-clear-cache">清空搜索缓存</button><button class="btn secondary" id="btn-db-clear">清空本地数据库</button></div>
       <div class="row" style="margin-top:8px"><button class="btn" id="btn-db-full">更新数据库（全量获取）</button></div>
-      <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.6">强制重新拉取在售列表并刷新全部账号详情（忽略 24 小时有效期），用于首次建库或数据异常，账号多时需要几分钟；需连点两次确认。</div>
+      <div style="font-size:11px;color:var(--m-ink3,var(--muted));margin-top:6px;line-height:1.6">强制重新拉取在售列表并刷新全部账号详情（忽略 24 小时有效期），用于首次建库或数据异常，账号多时需要几分钟；需连点两次确认。</div>
     </div>
     <div class="card">
       <h2>新手教程</h2>
-      <div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:10px">第一次用？花 2 分钟跟着 8 步走一遍，学会图鉴选词、扫码登录、本地快速搜索和看懂结果卡片。</div>
+      <div style="font-size:12px;color:var(--m-ink3,var(--muted));line-height:1.7;margin-bottom:10px">第一次用？花 2 分钟跟着 8 步走一遍，学会图鉴选词、扫码登录、本地快速搜索和看懂结果卡片。</div>
       <div class="row"><button class="btn" id="btn-open-tutorial">查看新手教程</button></div>
     </div>
     <div class="card">
       <h2>登录</h2>
       <div class="row"><button class="btn" id="btn-qq-login">QQ扫码登录</button></div>
-      <div id="qq-login-status" style="font-size:11px;color:var(--muted);margin-top:8px">正在检查登录状态…</div>
+      <div id="qq-login-status" style="font-size:11px;color:var(--m-ink3,var(--muted));margin-top:8px">正在检查登录状态…</div>
       <div class="login-tip">
         <div class="login-tip-h">登录小提示</div>
-        <div>点上方按钮会弹出<b>只含二维码的小悬浮窗</b>（不会刷新、可拖动），也可在悬浮窗点「<b>存图</b>」把二维码存到相册，扫码确认后自动登录，登录态只保存在本机：</div>
+        <div>点上方按钮会弹出<b>只含扫码状态与按钮的小悬浮窗</b>（不显示二维码、可拖动、保持二维码不刷新），点「<b>存图</b>」把二维码存到相册，扫码确认后自动登录；登录态同时写入本机独立文件，更新版本也不用重新登录：</div>
         <ol>
           <li><b>存图扫码（推荐）</b>：点悬浮窗上的「存图」（应用内页面则点「保存到相册」），打开手机 QQ → 右上角「+」→ 扫一扫 → 右下角相册 → 选刚保存的二维码 → 点「确认登录」。</li>
           <li><b>截屏扫码</b>：直接截屏（电源键 + 音量下键），同样在 QQ 扫一扫 → 相册里选截屏图片。不想给存储权限时用这个。</li>
-          <li><b>对着屏幕扫</b>：悬浮窗会一直停在屏幕上，也可以用另一台手机的 QQ 直接扫悬浮窗里的二维码。</li>
+          <li><b>悬浮窗控制</b>：悬浮窗只显示扫码状态与「存图 / 刷新 / 关闭」，可拖动到任意位置；登录成功后自动返回本 App。</li>
         </ol>
         <div style="margin-top:6px">首次使用会先跳到系统设置，请打开「显示在其他应用上层」权限；不开启也能用，会改为在应用内显示二维码。</div>
       </div>
@@ -232,20 +299,20 @@
       <input id="cfg-update-url" type="hidden">
       <div class="row" style="margin-top:8px"><button class="btn" id="btn-check-update">检查更新</button></div>
       <div class="progress"><i id="update-bar"></i></div>
-      <div id="update-status" style="font-size:11px;color:var(--muted);margin-top:8px">点“检查更新”获取最新版本</div>
+      <div id="update-status" style="font-size:11px;color:var(--m-ink3,var(--muted));margin-top:8px">点“检查更新”获取最新版本</div>
     </div>
     <div class="card" id="notice-card">
       <h2>云公告 <span class="notice-badge" id="notice-badge" style="display:none"></span></h2>
-      <div id="notice-summary" style="font-size:12px;color:var(--muted);line-height:1.7">正在获取公告…</div>
+      <div id="notice-summary" style="font-size:12px;color:var(--m-ink3,var(--muted));line-height:1.7">正在获取公告…</div>
       <div class="row" style="margin-top:10px"><button class="btn" id="btn-view-notice">查看全部公告</button><button class="btn secondary" id="btn-refresh-notice">刷新公告</button></div>
       <div id="notice-list" class="notice-list"></div>
     </div>
     <div class="card" id="group-card">
       <h2>交流群 · 反馈BUG</h2>
       <div id="group-list"></div>
-      <div style="font-size:11px;color:var(--muted);margin-top:10px">遇到BUG或建议欢迎加群反馈，点任一行的「复制」即可单独复制该群号。</div>
+      <div style="font-size:11px;color:var(--m-ink3,var(--muted));margin-top:10px">遇到BUG或建议欢迎加群反馈，点任一行的「复制」即可单独复制该群号。</div>
     </div>
-    <div class="card"><h2>说明</h2><p style="color:var(--muted);line-height:1.7">只读公开在售信息，个人低频使用。不显示氏族/家族，也不获取个人联系方式。折价=勾玉÷<span id="discount-div-text">4500</span>×100，基数可在设置里改。</p></div>
+    <div class="card"><h2>说明</h2><p style="color:var(--m-ink3,var(--muted));line-height:1.7">只读公开在售信息，个人低频使用。不显示氏族/家族，也不获取个人联系方式。折价=勾玉÷<span id="discount-div-text">4500</span>×100，基数可在设置里改。</p></div>
     <div class="card legal">
       <h2>条款与说明</h2>
       <details>
@@ -262,7 +329,7 @@
       </details>
       <details>
         <summary>更新日志</summary>
-        <p>v1.2-v16.8（2026-12-26，历经 102 个版本 / 107 次迭代，以下为全部新增功能与修复）：<br>v16.8：「开始搜索」及搜索模式/暂停停止/本地库信息整块上移到「去选择搜号关键词」下方；搜索结果状态栏新增「关键词搜到 N 个 · 过滤掉 M 个」统计（点「过滤」或属性筛选应用时更新，同时保留「找到了 N 个账号」）。<br>v16.7：人物属性筛选与搜索条件页全部改为点按钮生效——人物属性输入不再实时重算，点「应用筛选」统一生效；搜索条件页筛选控件与复选框不再逐项重算，在「屏蔽回归服」下方新增「过滤」按钮统一应用；结果区排序仍即时生效。<br>v16.6：宠物属性筛选选定宠物后同步勾选图鉴中对应档位（如八万年）的条目，图鉴高亮与搜索条件标签一并出现「八万年·帝江」等完整名，且按已有关键词去重、清空时只撤回自动勾选；同时保留二次筛选与即时命中重算。<br>v16.5：宠物属性筛选回归纯二次筛选定位——移除所选宠物写入搜索关键词的逻辑，不再额外生成「帝江/狴犴/指南车」等关键词标签；只选宠物不填属性条件时按「须全部拥有」过滤当前图鉴搜索结果，关键词保持图鉴原样。<br>v16.4：宠物属性筛选同步关键词时按图鉴当前档位补全年份（如「帝江」→「八万年·帝江」）并与已选关键词去重，不再出现基础名与带年份名两个重复标签；清空条件时只撤回自动补全的词，保留图鉴手选关键词。<br>v16.3：宠物属性筛选选定宠物后同步为搜索关键词（等同图鉴勾选，须全部拥有），无条件时也能直接按所选宠物筛出账号，并即时重算当前结果的关键词命中；清空条件时同步移除。<br>v16.2：宠物属性筛选改为点「应用筛选」后统一生效（输入数字与选宠不再逐字符重算全量结果、重绘卡片、写入缓存），并缓存每只宠物的攻击/防御穿透分档，解决输入卡顿。<br>v16.1：卡片只显示勾玉（删掉婴玉显示，折价也改为只按勾玉÷4500×100 计算，勾玉排序按勾玉）；优化「任一命中」——切换后立即按当前模式重算结果且提示文案随模式变化；修复切换排序字段时沿用上次升降序导致「命中数量」看起来失效的问题，切换排序默认降序并显示关键词数。<br>v16.0：修复旧结果缓存恢复时计数显示「找到了 命中 N 个账号」的问题，统一只显示「找到了 N 个账号」。<br>v15.9：宠物数值与筛选全面升级——① 官方信息→宠物（宠物血脉/骑宠/侍从）全部支持点击展开数值面板，血脉直接复用对应骑宠数值；属性名按官方 cfg_petatb.json 全中文显示（170 项），百分比属性统一两位小数（近程伤害增加 17.90、属性转化率 5.00 等）；攻击/防御穿透按数值降序分为「大荒属性（最高）」「主元素属性（第二高）」「其他元素属性」分组展示，其余属性按优先级降序，文字完整不截断。② 搜索页新增「宠物属性筛选」，可按大荒/主元素·攻击与防御穿透、近程/远程伤害增加（加成）、暴击伤害、属性转化率设置 ≥ / ≤ 条件；筛选对象支持强宠（八万年·冲炎·络珠水母，精确匹配）、41 只进化宠与 8 种神兽，可点「＋」继续添加，所选对象须全部拥有且逐只达标，无命中时显示原因诊断。③ 搜索结果卡片新增「八万年/五万年/三万年」宠物数量徽标；修复带年份关键词跨档误命中（搜八万年只出八万年）；搜索结果计数「命中 N」改为「找到了 N 个账号」。<br>v13.9：高定每套在女装下方补上男装一行——冰雪高定女装（皓雪琼枝·发型/皓雪琼枝·服饰/惊雪飞花·背饰）+ 男装（泷冽冰皇·发型/泷冽冰皇·服饰/惊雪飞花·背饰）；金蛇高定女装（曼纱旋舞·发型/曼纱旋舞·服饰/天河印绶·背饰）+ 男装（浮金宝缕·发型/浮金宝缕·服饰/天河印绶·背饰）；王庭高定女装（萦梦王姬·发型/萦梦王姬·服饰/绰夜梦华·背饰）+ 男装（夜梦君王·发型/夜梦君王·服饰/绰夜梦华·背饰），每件装备均可多选；背饰为通用件，女装/男装行选中状态联动。<br>v13.8：高定每套补齐为三件装备并可多选（不再单选）——冰雪高定：皓雪琼枝·发型 / 皓雪琼枝·服饰 / 惊雪飞花·背饰；金蛇高定：曼纱旋舞·发型 / 曼纱旋舞·服饰 / 天河印绶·背饰；王庭高定：萦梦王姬·发型 / 萦梦王姬·服饰 / 绰夜梦华·背饰；高定排去掉炫光文字标签（冰蓝炫光/金黄炫彩/红光炫彩），背饰也只在「高定」分类显示。<br>v13.7：高定改为三排分组展示——冰雪高定 / 金蛇高定 / 王庭高定各自一排，每排列出自己的两件装备并支持单选（皓雪琼枝·女装 / 泷冽冰皇·男装、曼纱旋舞·女装 / 浮金宝缕·男装、萦梦王姬·女装 / 夜梦君王·男装），选中哪件就按哪件精确搜索；同时把这几件高定衣服从「发型」「服饰」等其它服装分类中移除，只保留在「高定」分类内。<br>v13.6：服装子分类新增「高定」（位于胸饰与神兵之间），收录三套高定时装并带对应炫光——冰雪高定（冰蓝炫光，皓雪琼枝/泷冽冰皇）、金蛇高定（金黄炫彩，曼纱旋舞/浮金宝缕）、王庭高定（红光炫彩，萦梦王姬/夜梦君王）；图鉴勾选高定即可搜索拥有对应时装的账号，结果卡片标签区自动显示对应颜色的高定炫光徽标。<br>v13.5：称号显示补全为真实名称（不再显示「称号#编号」，官方 412 个称号全部映射：如 1586→枕云吐梦、1583→墨骨凌风、123→云起龙骧、110→游山玩水）；图鉴新增「称号」「头像框」两个分类（可搜索名称并勾选为关键词），搜索框也支持直接输入称号名或头像框名（如：枕云吐梦、一叶知秋）筛选拥有该称号/头像框的账号，命中时卡片会标注「称号·xxx」或「头像框·xxx」。<br>v13.4：卡片区服名旁新增「元素庇护」徽标（青木 / 烈金 / 朔风 / 流火，不同账号显示各自元素，取自官方 Buff 数据；鼠标悬停或官方信息「属性」内可看全称如「句芒庇护-青木」）。<br>v13.3：搜索结果卡片新增「官方信息」——在售剩余旁新增 属性 / 背包 / 宠物 / 外观 / 称号 / 头像框 六个入口，点击可按官方详情一致查看：属性（完整人物属性）、背包（武器/防具/道具）、宠物（宠物血脉/骑宠/侍从）、外观（时装/幻兵/种族解锁）、称号、头像框；旧本地库搜索时自动补全扩展详情。<br>v13.2：修复人物属性筛选搜不到账号——旧版本本地库账号详情没有保存属性数据，现在使用属性筛选搜索时会自动补全缺失的属性详情；条件无命中时直接显示该属性在当前结果中的实际范围（如「攻击 3000~11000」），方便判断数值是否填得过高。<br>v13.1：人物属性筛选改为全部 53 项属性平铺展示，每项直接填写 ≥ / ≤，无需下拉选择。<br>v13.0：新增「人物属性筛选」——可按角色等级、战斗分、生命、攻击、防御、暴击、韧性、暴击伤害、弱点率及风/金/木/火属性设置 ≥ / ≤ 条件筛选账号。<br>v12.9：异兽页补录「异彩·锈狼」「冲炎·炎焱龙」及其年份变体，共 933 条。<br>v12.8：异兽页在 531 巨兽基础上再加入异兽文件夹 73 个基础名（按年份展开，去重共 919 条，全部无拼音）。<br>v12.7：异兽/巨兽名单去掉所有拼音标注，保留年份前缀，共 531 条。<br>v12.6：图鉴「异兽」页替换为官服权威表 531 个巨兽（含各自年份前缀），删除原 398 项。<br>v12.5：异兽页清空重建——按桌面「异兽」文件夹 5 张截图重新收录（74 项，含年份变体共 398 条），生僻字全部按官服表校正（鼠㔮/鬃㔮/斑㔮/㸲牛/䑏疏/犭戾/茈蠃 等）；同时扩大关键词范围判定，搜龙马/帝江/白泽等坐骑不再被误判成物品。<br>v12.4：排序方式调整——「价格」移到最上方并设为默认排序，「命中数量」移到最后一项。<br>v12.3：搜索结果持久化到本地文件——重启软件自动恢复上次的关键词、筛选条件和全部结果（不再受浏览器存储 5MB 限制，也不会恢复后仍空白），无需重新搜索。<br>v12.2：修复搜「刑天」误命中「刑天之颅」的问题——宠物关键词改为名字结尾匹配，且「神兽」统计不再把坐骑/衍生外观当成神兽。<br>v12.1：修复勾选幻兵（武器皮肤）后搜不到账号的问题——账号详情里幻兵存放在武器列表（weaponSkin 编号），之前只解析了时装列表，导致绝大多数幻兵没被识别；现已接入官方幻兵配置表（556 条）完整解析。<br>v12.0：图鉴「异兽」分类按你提供的截图重做——移除侍从/NPC/游侠等非异兽，高精度 OCR 识别截图并展开全部年份变体（含补录「炎焱龙 / 冲炎·炎焱龙」，共 1508 项）；服装子分类新增「神兵」（轩辕剑·极意 / 蚩尤旗·谐衡 / 神农鼎·化清）；图鉴搜索框新增 × 清空按钮，各大分类独立记住搜索词；匹配模式（任一命中/全部命中）移到设置页，默认「全部命中」。<br>v11.2：交流群新增二群/三群/四群/五群，每个群号可单独复制。<br>v11.1：每次启动自动检查更新；遇到强制更新会拦截，必须更新后才能进入软件（下载失败可重试）。<br>v11.0：搜索页新增「屏蔽回归服」选项，勾选后不显示回归服账号。<br>v10.9：新增远程开关，管理员可在后台一键禁止/允许 App 打开（全局生效，切回前台与每分钟自动检查；断网时用上次状态放行）。<br>v10.8：图鉴新增「异兽」分类，收录官服表全部异兽（去掉年份前缀显示，如「五万年·帝江」显示为「帝江」），勾选后可按异兽名搜号。<br>v10.7：设置页新增「屏蔽特效」开关，开启后结果卡片改用简洁纯色、关闭所有炫彩流光与跳动动画，只保留文字信息。<br>v10.6：「实时搜索」直接采用 v9.9 原版实时搜索代码（串行翻页 + 100→60→30 降级、边拉边派发详情），行为与旧版完全一致。<br>v10.5：实时搜索提速——结果渲染改为节流刷新（不再每来一个账号就重建上百张卡片），详情并发提高一倍。<br>v10.4：「实时搜索」恢复为原本的实时搜索——直接从服务器实时拉取列表和详情、边拉边显示结果，不读取也不写入本地库；「本地快速搜索」仍是增量更新本地库。<br>v10.3：本地库账号不足 4000 时，点搜索会自动全量获取公示账号补全本地库（本次启动只自动补全一次，避免反复重拉）。<br>v10.2：修复本地库为空时首次搜索列表只翻到 300 个账号的问题（并行翻页的页号计算错误，导致第 10 页后提前结束）；现在首次搜索会正常拉完全部账号。<br>v10.1：修复重启后首次点击搜索未触发同步的问题（1 分钟内复用仅限本次启动内）；设置页新增「更新数据库（全量获取）」按钮，可强制重新拉取列表并刷新全部账号详情。<br>v10.0：重做新手教程（8 步，覆盖本地账号库、图鉴选词、扫码登录、筛选与排序、结果卡片特效、收藏与设置，可一键前往对应页面）。<br>v10.0：搜索提速：本地库已有数据时先秒出本地结果再后台同步；列表改为并行分页（约十几秒拉完，原来要两分钟）；公示期账号不再每次重拉详情（仅状态变化/改价/超 24 小时才重拉）；1 分钟内重复搜索直接复用本地结果秒出；所有请求加超时保护。<br>v10.0：搜索模式「云端快速」改为「本地快速搜索」（默认，增量更新本地库）；「实时搜索」会强制重新拉取当前列表全部账号详情；「清空本地数据库」移到设置页。<br>v10.0：搜索改为「本地账号库」：账号详情保存在本机，搜索只查本地数据；每次搜索只拉列表并补齐新上架、状态变化、超过 24 小时未更新或改价的账号详情；按公示结束与在售到期时间自动隐藏已下架账号（停留页面也会自动消失）；连续两次不在列表判定已下架；详情拉取失败的账号会记住并提供「失败重试」按钮（只重拉失败的那些，成功后写回本地库并刷新结果）；新增「清空本地数据库」按钮。<br>v9.9：粉色炫彩改为粉色钻石、情绪钻白改为钻蓝；备选条件（4神兽+1情绪）改为纯色不炫彩。<br>v9.9：时装+幻兵炫彩门槛降到 100，情绪炫彩改为 3 个及以上；拥有 4 个及以上神兽且有情绪时，时装与情绪也显示炫彩（备选条件）。<br>v9.9：全局切换大佬黑金主题底色；灵韵四彩特效仅满级 42 级显示；勾玉/收藏/在售时间在有神兽/摘星/高战/情绪时显示红色炫彩流光。<br>v9.8：情绪数量加土豪钻石炫彩、灵韵加红蓝绿金四彩渐变；有神兽/摘星/高战/高时装任一特效时折后价显示黑金特效。<br>v9.7：时装+幻兵 >200 的账号该格显示粉炫彩流光特效与「时装多」角标。<br>v9.6：战力 ≥18w 的账号战力格显示「高战」标识与炫彩流光特效。<br>v9.5：搜索结果卡片标签区高亮玄金显示账号拥有的神兽名称（多个全部显示）。<br>v9.4：搜索结果卡片标签区高亮显示账号拥有的摘星侍从名称（炫彩红色，多个全部显示）。<br>v9.3：搜索页新增「必有一个及以上摘星侍从」筛选（摘星者档位侍从至少 1 个）。<br>v9.2：图鉴宠物「侍从」三个档位（观山者/分海者/摘星者）补入哪吒，可按档位勾选并搜索。<br>v9.1：搜索按图鉴分类匹配：神兽关键词只匹配宠物，不再误命中「刑天之颅」等外观物品。<br>v9.0：神兽徽标与价格始终同一行对齐（可还价价签在其下方）；结果卡片标签只保留购买期/公示期与全红装备/全橙装备，不再显示宠物、侍从等标签。<br>v8.9：「可还价」价签移到价格下方，不再挤压区服名（避免区服名被省略号折叠）。<br>v8.8：支持还价的账号在卡片区服名旁显示「可还价」超市价签（亮黄底红字、斜角价格贴）；云端数据包同步也保存该标记。<br>v8.7：修复真机扫码登录成功后未自动切回应用的问题（登录确认后立即且多次尝试切回，兼容各家系统后台启动限制；若仍被拦截，悬浮窗会变成「点此返回」按钮并弹出通知，点一下即可回到应用）。<br>v8.6：修复部分真机扫码登录不弹悬浮窗的问题（登录页改为加载开始就识别登录框并自动重试抓取二维码，兼容页面加载慢的设备）；首次登录未开悬浮窗权限时改为弹窗说明，可选「去开启」或「应用内显示」。<br>v8.5：神兽数量挪到卡片顶部（区服与价格之间），用炫彩金色徽标高亮显示「神兽 N只」；没有神兽的账号不显示。<br>v8.4：搜索结果卡片新增「神兽数量」（按图鉴神兽档位统计账号拥有的神兽个数，没有神兽的账号不显示）。<br>v8.3：排序新增「情绪数量」（按账号情绪称号个数排序，支持升降序；同数量按折后价从低到高）。<br>v8.2：搜索页新增「元素灵韵等级≥ / ≤」筛选（按 6 个灵韵位合计等级 0-42，如填 30 只看合计≥30 级的号，留空不限）。<br>v8.1：图鉴「服装」新增分类（背饰/发型/幻兵/耳饰/腰饰/服饰/饰品/首饰/头饰/胸饰），可切换分类浏览并支持名称搜索。<br>v8.0：搜索页新增「情绪数量＞」筛选（填 3 即只看情绪数量大于 3 的账号，留空不限）。<br>v7.9：登录改为悬浮窗只显示二维码且不刷新（可拖动、存图、刷新、关闭），可截屏或「存图」后去 QQ 扫一扫→相册选图确认登录，成功后自动切回应用。<br>v5.3：结果卡片「元素灵蕴」显示六个灵韵合计等级（最高42），点击展开看每个灵韵的等级。<br>v5.1：不选任何关键词时点「开始搜索」即搜索全部账号（云端/实时两种模式都生效）。<br>v5.0：新增「云端快速搜索」——启动自动下载云端账号数据包，本地秒出结果并标注数据更新时间，可随时切回「实时搜索」；数据包由配套的 PC 自用同步工具生成上传。<br>v4.9：自定义输入关键词默认关闭，搜索页改为「去选择搜号关键词」按钮（跳图鉴勾选），设置里可开启自定义输入。<br>v4.8：图鉴新增「情绪」分类，勾选情绪称号可按情绪筛选搜索；结果卡片显示「X个情绪」，点击展开具体情绪。修正情绪数据源为头像框（FrameList），不再用普通称号误判。<br>v4.7：重新加入交流群（新群号 249354616），设置页可一键复制。<br>v4.6：修复搜索页筛选区按钮与输入框上下挤在一起、边缘错位的问题。<br>v4.5：区服筛选合并 iOS/安卓（统一显示「区号·渠道」），顶部新增全部/微信/QQ 渠道快捷切换。<br>v4.4：新增「区服筛选」，可从搜索结果中多选区服查看（支持全选/清空）。<br>v4.3：结果卡片不再显示「角色名已隐藏」占位文字，改为直接展示区服信息。<br>v4.2：移除「显示游戏角色名」功能，角色名一律不显示，更保护原号主隐私。<br>v4.1：登录卡片新增高亮提示，给出账号密码登录、分屏扫码、截图扫码三种登录方式建议。<br>v4.0：平台筛选由单选改为多选，可同时勾选安卓QQ/安卓微信/iOS QQ/iOS微信中的多个。<br>v3.9：移除交流群入口与相关公告。<br>v3.8：新增新手教程（首次启动自动弹出，设置页可随时重看）；启动默认进入图鉴页。<br>v3.7：修复官方详情页仍要扫码的问题——跳转时把本机登录态写入官网域 cookie，详情页直接识别为已登录。<br>v3.6：「官方详情」改为应用内打开，共享扫码登录态，不必每次跳转都重新扫码；页面内可直接返回或改用浏览器打开。<br>v3.5：每个账号卡片新增「官方详情 ↗」按钮，点击用系统浏览器打开该账号在心悦官网的详情页，不打断当前搜索。<br>v3.4：勾玉/婴玉高亮改为——仅回归服账号的勾玉红色显示，普通账号勾玉加婴玉合计≥4500 时绿色显示，其余不高亮。<br>v3.3：排序新增「勾玉+婴玉」合计；自动识别回归服（官方公布的 WX347/292、QQ362/306 等）并用红色高亮标注，勾玉/婴玉数值也改为红色高亮；回归服名单可通过云公告更新，无需发版。<br>v3.2：修复已扫码登录后设置页仍显示「尚未登录」的问题，登录状态现在会正确显示「已登录」。<br>v3.1：新增「云公告」，作者可发布版本/活动/重要说明，打开软件自动提示未读公告，设置页可随时查看全部历史公告。<br>v2.9：修复首次启动时免责条款与开屏动画同时出现、且倒计时在开屏期间被消耗的问题，改为开屏结束后再弹条款并重新计时。<br>v2.8：修复桌面图标显示为默认安卓机器人，改用 mipmap 图标资源。<br>v2.7：修复开屏视频加载前闪出默认播放按钮图标的问题。<br>v2.6：修复开屏动画启动前短暂闪出主界面的问题。<br>v2.5：更换开屏动画视频。<br>v2.4：新增启动开屏动画，设置可选永不查看/每日首次/每次启动，默认永不查看（首次安装仍展示一次）。<br>v2.3：新增「暂停搜索」，暂停时停止获取新数据并显示已筛选账号，再点继续恢复。<br>v2.2：设置页「条款与说明」改为与首次启动一致的完整万字条款。<br>v2.1：首次进入软件需阅读并同意万字免责条款、用户协议与隐私政策，同意后才能使用。<br>v2.0：条款弹窗加 10 秒倒计时，倒计时结束前无法点同意。<br>v1.7：新增 GitHub 备用更新源，主源不可用时自动切换。<br>v1.6：云更新地址改为内置，界面只保留检查更新。<br>v1.5：新增云更新（设置页填版本清单地址后可检查并下载安装）。<br>v1.4：搜索命中实时显示；新增价格上下限筛选；新增勾玉折价基数自定义；修复删除关键词后图鉴选中态不同步；移除登录态字段显示和内置默认登录态，保留 QQ 扫码入口，需各自登录自己的账号；搜索提速，筛选与拉取并行，完成后一次性显示结果；新增命中数量排序。<br>v1.3：新增内置网页 QQ 官方授权登录。<br>v1.2：移除顶部标题栏；新增条款说明、搜索缓存与清空、收藏、后台常驻与通知栏进度。</p>
+        <p>v1.2-v18.6（2026-12-31，历经 120 个版本 / 125 次迭代，以下为全部新增功能与修复）：<br>v18.6：删除筛选说明旁「↑ 回到顶部」按钮（保留右下角悬浮 ↑ 箭头）；「数值区间」与「更多条件」改为可折叠，并与神兵等级一起持久化展开/折叠状态，重进软件保持原状；「过滤」按钮常驻折叠块下方。<br>v18.5：悬浮回顶按钮去掉文字，只保留一个向上的箭头，更简洁。<br>v18.4：新增全局悬浮「↑ 顶部」按钮，滚动超过 240px 时在右下角底部导航上方自动显示，结果页深处也能一键回到顶部。<br>v18.3：搜索条件页「填写说明」右侧新增「↑ 回到顶部」按钮，一键平滑滚回页面顶部，适配四套主题。<br>v18.2：全新 10 步新手教程，覆盖三套主题、独立文件登录态与精简悬浮窗、图鉴年份档位、点「过滤」生效、三层筛选与区间校验、卡片特效、宠物数值面板、收藏/云公告与快速上手路线，新版本首次启动自动展示。<br>v18.1：登录态写入独立文件 login_state.json，覆盖安装/更新后自动恢复免重新扫码，登录态失效时同步清除；扫码悬浮窗不再显示二维码，只保留扫码状态与「存图 / 刷新 / 关闭」按钮（二维码仅用于保持会话不刷新及存图）。<br>v18.0：界面排版重做——新增森屿/樱花/数据台三套主题与共享版式层，恢复神兽名金色流光/摘星者红色炫彩/可还价斜纹跳动；关键词过滤按新关键词重算、空结果提示分场景、0 结果保留关键词与筛选条件；区服弹窗与卡片头齐平、回归服标记挪至可还价左侧、开始搜索自动滚动到结果区、× 清空按钮精准定位，并同步 PC 版发布包。<br>v17.9：修复扫码登录成功后「登录态已失效」弹窗不自动消失的问题，登录成功即自动关闭弹窗并同步登录校验状态。<br>v17.8：修复「屏蔽回归服」偶尔漏过滤——统一渠道大小写（QQ/WX/微信）、识别「回归-」官方名称与渠道前缀区号、兼容旧缓存纯数字区号，云端名单与内置名单合并不再被覆盖。<br>v16.17：战力≥18w 的账号「公示期」加蓝色炫光、「购买期」加红色炫光；全部范围筛选明确标注「≥下限 / ≤上限」含义并校验下限不能大于或等于上限（搜索条件页、神兵等级、人物属性、宠物属性筛选统一生效）。<br>v16.16：战力≥18w 的账号「全橙装备」加金色流光、「全红装备」加红色炫彩特效；云公告改为每次启动显示云端内容（notice.json 的 showEveryLaunch / popupTitle / popupBody 云端可控）；每次启动轻量检测登录态，失效时提示重新扫码登录。<br>v16.15：删掉「神兽多」紫色徽标（其绝对定位在无定位上下文的格子上会飞到页面右上角），并给所有数值格补 position:relative 防止徽标错位。<br>v16.14：移除神兵「清空」后的提示弹窗。<br>v16.13：神兵等级折叠标题新增「清空」按钮；关键词输入、附带拥有输入与区服搜索框新增红 × 清空文字按钮。<br>v16.12：搜索结果标题栏新增「清空搜索结果」按钮（清空本次结果与计数并显示空提示）；神兵等级四行收进可折叠面板，默认收起并显示已设条件数。<br>v16.11：神兵等级改为轩辕剑/神农鼎/祝融火/蚩尤旗四组独立 ≥ / ≤ 输入框，直接从「装备道具→武器」的上古神兵等级解析（无需重拉本地库）。<br>v16.10：合区「选本组」改为可再次点击取消整组；神兵等级改为四件分开独立判断（任一满足即命中，不再取最低值）；官方信息→外观「宠物饰品 / 幻宠」收集进度始终显示，旧详情提示补全。<br>v16.9：收藏卡片与搜索结果共用完整渲染（神兽徽标/元素庇护/命中标签/情绪/灵蕴/官方信息入口一致）；官方信息→外观新增「宠物饰品」「幻宠」收集进度；新增神兽数量与神兵等级（轩辕剑/神农鼎/祝融火/蚩尤旗最低等级）筛选；区服选择器新增「微信合区」「QQ合区」查询与一键选组，支持输入区号查找合区。<br>v16.8：「开始搜索」及搜索模式/暂停停止/本地库信息整块上移到「去选择搜号关键词」下方；搜索结果状态栏新增「关键词搜到 N 个 · 过滤掉 M 个」统计（点「过滤」或属性筛选应用时更新，同时保留「找到了 N 个账号」）。<br>v16.7：人物属性筛选与搜索条件页全部改为点按钮生效——人物属性输入不再实时重算，点「应用筛选」统一生效；搜索条件页筛选控件与复选框不再逐项重算，在「屏蔽回归服」下方新增「过滤」按钮统一应用；结果区排序仍即时生效。<br>v16.6：宠物属性筛选选定宠物后同步勾选图鉴中对应档位（如八万年）的条目，图鉴高亮与搜索条件标签一并出现「八万年·帝江」等完整名，且按已有关键词去重、清空时只撤回自动勾选；同时保留二次筛选与即时命中重算。<br>v16.5：宠物属性筛选回归纯二次筛选定位——移除所选宠物写入搜索关键词的逻辑，不再额外生成「帝江/狴犴/指南车」等关键词标签；只选宠物不填属性条件时按「须全部拥有」过滤当前图鉴搜索结果，关键词保持图鉴原样。<br>v16.4：宠物属性筛选同步关键词时按图鉴当前档位补全年份（如「帝江」→「八万年·帝江」）并与已选关键词去重，不再出现基础名与带年份名两个重复标签；清空条件时只撤回自动补全的词，保留图鉴手选关键词。<br>v16.3：宠物属性筛选选定宠物后同步为搜索关键词（等同图鉴勾选，须全部拥有），无条件时也能直接按所选宠物筛出账号，并即时重算当前结果的关键词命中；清空条件时同步移除。<br>v16.2：宠物属性筛选改为点「应用筛选」后统一生效（输入数字与选宠不再逐字符重算全量结果、重绘卡片、写入缓存），并缓存每只宠物的攻击/防御穿透分档，解决输入卡顿。<br>v16.1：卡片只显示勾玉（删掉婴玉显示，折价也改为只按勾玉÷4500×100 计算，勾玉排序按勾玉）；优化「任一命中」——切换后立即按当前模式重算结果且提示文案随模式变化；修复切换排序字段时沿用上次升降序导致「命中数量」看起来失效的问题，切换排序默认降序并显示关键词数。<br>v16.0：修复旧结果缓存恢复时计数显示「找到了 命中 N 个账号」的问题，统一只显示「找到了 N 个账号」。<br>v15.9：宠物数值与筛选全面升级——① 官方信息→宠物（宠物血脉/骑宠/侍从）全部支持点击展开数值面板，血脉直接复用对应骑宠数值；属性名按官方 cfg_petatb.json 全中文显示（170 项），百分比属性统一两位小数（近程伤害增加 17.90、属性转化率 5.00 等）；攻击/防御穿透按数值降序分为「大荒属性（最高）」「主元素属性（第二高）」「其他元素属性」分组展示，其余属性按优先级降序，文字完整不截断。② 搜索页新增「宠物属性筛选」，可按大荒/主元素·攻击与防御穿透、近程/远程伤害增加（加成）、暴击伤害、属性转化率设置 ≥ / ≤ 条件；筛选对象支持强宠（八万年·冲炎·络珠水母，精确匹配）、41 只进化宠与 8 种神兽，可点「＋」继续添加，所选对象须全部拥有且逐只达标，无命中时显示原因诊断。③ 搜索结果卡片新增「八万年/五万年/三万年」宠物数量徽标；修复带年份关键词跨档误命中（搜八万年只出八万年）；搜索结果计数「命中 N」改为「找到了 N 个账号」。<br>v13.9：高定每套在女装下方补上男装一行——冰雪高定女装（皓雪琼枝·发型/皓雪琼枝·服饰/惊雪飞花·背饰）+ 男装（泷冽冰皇·发型/泷冽冰皇·服饰/惊雪飞花·背饰）；金蛇高定女装（曼纱旋舞·发型/曼纱旋舞·服饰/天河印绶·背饰）+ 男装（浮金宝缕·发型/浮金宝缕·服饰/天河印绶·背饰）；王庭高定女装（萦梦王姬·发型/萦梦王姬·服饰/绰夜梦华·背饰）+ 男装（夜梦君王·发型/夜梦君王·服饰/绰夜梦华·背饰），每件装备均可多选；背饰为通用件，女装/男装行选中状态联动。<br>v13.8：高定每套补齐为三件装备并可多选（不再单选）——冰雪高定：皓雪琼枝·发型 / 皓雪琼枝·服饰 / 惊雪飞花·背饰；金蛇高定：曼纱旋舞·发型 / 曼纱旋舞·服饰 / 天河印绶·背饰；王庭高定：萦梦王姬·发型 / 萦梦王姬·服饰 / 绰夜梦华·背饰；高定排去掉炫光文字标签（冰蓝炫光/金黄炫彩/红光炫彩），背饰也只在「高定」分类显示。<br>v13.7：高定改为三排分组展示——冰雪高定 / 金蛇高定 / 王庭高定各自一排，每排列出自己的两件装备并支持单选（皓雪琼枝·女装 / 泷冽冰皇·男装、曼纱旋舞·女装 / 浮金宝缕·男装、萦梦王姬·女装 / 夜梦君王·男装），选中哪件就按哪件精确搜索；同时把这几件高定衣服从「发型」「服饰」等其它服装分类中移除，只保留在「高定」分类内。<br>v13.6：服装子分类新增「高定」（位于胸饰与神兵之间），收录三套高定时装并带对应炫光——冰雪高定（冰蓝炫光，皓雪琼枝/泷冽冰皇）、金蛇高定（金黄炫彩，曼纱旋舞/浮金宝缕）、王庭高定（红光炫彩，萦梦王姬/夜梦君王）；图鉴勾选高定即可搜索拥有对应时装的账号，结果卡片标签区自动显示对应颜色的高定炫光徽标。<br>v13.5：称号显示补全为真实名称（不再显示「称号#编号」，官方 412 个称号全部映射：如 1586→枕云吐梦、1583→墨骨凌风、123→云起龙骧、110→游山玩水）；图鉴新增「称号」「头像框」两个分类（可搜索名称并勾选为关键词），搜索框也支持直接输入称号名或头像框名（如：枕云吐梦、一叶知秋）筛选拥有该称号/头像框的账号，命中时卡片会标注「称号·xxx」或「头像框·xxx」。<br>v13.4：卡片区服名旁新增「元素庇护」徽标（青木 / 烈金 / 朔风 / 流火，不同账号显示各自元素，取自官方 Buff 数据；鼠标悬停或官方信息「属性」内可看全称如「句芒庇护-青木」）。<br>v13.3：搜索结果卡片新增「官方信息」——在售剩余旁新增 属性 / 背包 / 宠物 / 外观 / 称号 / 头像框 六个入口，点击可按官方详情一致查看：属性（完整人物属性）、背包（武器/防具/道具）、宠物（宠物血脉/骑宠/侍从）、外观（时装/幻兵/种族解锁）、称号、头像框；旧本地库搜索时自动补全扩展详情。<br>v13.2：修复人物属性筛选搜不到账号——旧版本本地库账号详情没有保存属性数据，现在使用属性筛选搜索时会自动补全缺失的属性详情；条件无命中时直接显示该属性在当前结果中的实际范围（如「攻击 3000~11000」），方便判断数值是否填得过高。<br>v13.1：人物属性筛选改为全部 53 项属性平铺展示，每项直接填写 ≥ / ≤，无需下拉选择。<br>v13.0：新增「人物属性筛选」——可按角色等级、战斗分、生命、攻击、防御、暴击、韧性、暴击伤害、弱点率及风/金/木/火属性设置 ≥ / ≤ 条件筛选账号。<br>v12.9：异兽页补录「异彩·锈狼」「冲炎·炎焱龙」及其年份变体，共 933 条。<br>v12.8：异兽页在 531 巨兽基础上再加入异兽文件夹 73 个基础名（按年份展开，去重共 919 条，全部无拼音）。<br>v12.7：异兽/巨兽名单去掉所有拼音标注，保留年份前缀，共 531 条。<br>v12.6：图鉴「异兽」页替换为官服权威表 531 个巨兽（含各自年份前缀），删除原 398 项。<br>v12.5：异兽页清空重建——按桌面「异兽」文件夹 5 张截图重新收录（74 项，含年份变体共 398 条），生僻字全部按官服表校正（鼠㔮/鬃㔮/斑㔮/㸲牛/䑏疏/犭戾/茈蠃 等）；同时扩大关键词范围判定，搜龙马/帝江/白泽等坐骑不再被误判成物品。<br>v12.4：排序方式调整——「价格」移到最上方并设为默认排序，「命中数量」移到最后一项。<br>v12.3：搜索结果持久化到本地文件——重启软件自动恢复上次的关键词、筛选条件和全部结果（不再受浏览器存储 5MB 限制，也不会恢复后仍空白），无需重新搜索。<br>v12.2：修复搜「刑天」误命中「刑天之颅」的问题——宠物关键词改为名字结尾匹配，且「神兽」统计不再把坐骑/衍生外观当成神兽。<br>v12.1：修复勾选幻兵（武器皮肤）后搜不到账号的问题——账号详情里幻兵存放在武器列表（weaponSkin 编号），之前只解析了时装列表，导致绝大多数幻兵没被识别；现已接入官方幻兵配置表（556 条）完整解析。<br>v12.0：图鉴「异兽」分类按你提供的截图重做——移除侍从/NPC/游侠等非异兽，高精度 OCR 识别截图并展开全部年份变体（含补录「炎焱龙 / 冲炎·炎焱龙」，共 1508 项）；服装子分类新增「神兵」（轩辕剑·极意 / 蚩尤旗·谐衡 / 神农鼎·化清）；图鉴搜索框新增 × 清空按钮，各大分类独立记住搜索词；匹配模式（任一命中/全部命中）移到设置页，默认「全部命中」。<br>v11.2：交流群新增二群/三群/四群/五群，每个群号可单独复制。<br>v11.1：每次启动自动检查更新；遇到强制更新会拦截，必须更新后才能进入软件（下载失败可重试）。<br>v11.0：搜索页新增「屏蔽回归服」选项，勾选后不显示回归服账号。<br>v10.9：新增远程开关，管理员可在后台一键禁止/允许 App 打开（全局生效，切回前台与每分钟自动检查；断网时用上次状态放行）。<br>v10.8：图鉴新增「异兽」分类，收录官服表全部异兽（去掉年份前缀显示，如「五万年·帝江」显示为「帝江」），勾选后可按异兽名搜号。<br>v10.7：设置页新增「屏蔽特效」开关，开启后结果卡片改用简洁纯色、关闭所有炫彩流光与跳动动画，只保留文字信息。<br>v10.6：「实时搜索」直接采用 v9.9 原版实时搜索代码（串行翻页 + 100→60→30 降级、边拉边派发详情），行为与旧版完全一致。<br>v10.5：实时搜索提速——结果渲染改为节流刷新（不再每来一个账号就重建上百张卡片），详情并发提高一倍。<br>v10.4：「实时搜索」恢复为原本的实时搜索——直接从服务器实时拉取列表和详情、边拉边显示结果，不读取也不写入本地库；「本地快速搜索」仍是增量更新本地库。<br>v10.3：本地库账号不足 4000 时，点搜索会自动全量获取公示账号补全本地库（本次启动只自动补全一次，避免反复重拉）。<br>v10.2：修复本地库为空时首次搜索列表只翻到 300 个账号的问题（并行翻页的页号计算错误，导致第 10 页后提前结束）；现在首次搜索会正常拉完全部账号。<br>v10.1：修复重启后首次点击搜索未触发同步的问题（1 分钟内复用仅限本次启动内）；设置页新增「更新数据库（全量获取）」按钮，可强制重新拉取列表并刷新全部账号详情。<br>v10.0：重做新手教程（8 步，覆盖本地账号库、图鉴选词、扫码登录、筛选与排序、结果卡片特效、收藏与设置，可一键前往对应页面）。<br>v10.0：搜索提速：本地库已有数据时先秒出本地结果再后台同步；列表改为并行分页（约十几秒拉完，原来要两分钟）；公示期账号不再每次重拉详情（仅状态变化/改价/超 24 小时才重拉）；1 分钟内重复搜索直接复用本地结果秒出；所有请求加超时保护。<br>v10.0：搜索模式「云端快速」改为「本地快速搜索」（默认，增量更新本地库）；「实时搜索」会强制重新拉取当前列表全部账号详情；「清空本地数据库」移到设置页。<br>v10.0：搜索改为「本地账号库」：账号详情保存在本机，搜索只查本地数据；每次搜索只拉列表并补齐新上架、状态变化、超过 24 小时未更新或改价的账号详情；按公示结束与在售到期时间自动隐藏已下架账号（停留页面也会自动消失）；连续两次不在列表判定已下架；详情拉取失败的账号会记住并提供「失败重试」按钮（只重拉失败的那些，成功后写回本地库并刷新结果）；新增「清空本地数据库」按钮。<br>v9.9：粉色炫彩改为粉色钻石、情绪钻白改为钻蓝；备选条件（4神兽+1情绪）改为纯色不炫彩。<br>v9.9：时装+幻兵炫彩门槛降到 100，情绪炫彩改为 3 个及以上；拥有 4 个及以上神兽且有情绪时，时装与情绪也显示炫彩（备选条件）。<br>v9.9：全局切换大佬黑金主题底色；灵韵四彩特效仅满级 42 级显示；勾玉/收藏/在售时间在有神兽/摘星/高战/情绪时显示红色炫彩流光。<br>v9.8：情绪数量加土豪钻石炫彩、灵韵加红蓝绿金四彩渐变；有神兽/摘星/高战/高时装任一特效时折后价显示黑金特效。<br>v9.7：时装+幻兵 >200 的账号该格显示粉炫彩流光特效与「时装多」角标。<br>v9.6：战力 ≥18w 的账号战力格显示「高战」标识与炫彩流光特效。<br>v9.5：搜索结果卡片标签区高亮玄金显示账号拥有的神兽名称（多个全部显示）。<br>v9.4：搜索结果卡片标签区高亮显示账号拥有的摘星侍从名称（炫彩红色，多个全部显示）。<br>v9.3：搜索页新增「必有一个及以上摘星侍从」筛选（摘星者档位侍从至少 1 个）。<br>v9.2：图鉴宠物「侍从」三个档位（观山者/分海者/摘星者）补入哪吒，可按档位勾选并搜索。<br>v9.1：搜索按图鉴分类匹配：神兽关键词只匹配宠物，不再误命中「刑天之颅」等外观物品。<br>v9.0：神兽徽标与价格始终同一行对齐（可还价价签在其下方）；结果卡片标签只保留购买期/公示期与全红装备/全橙装备，不再显示宠物、侍从等标签。<br>v8.9：「可还价」价签移到价格下方，不再挤压区服名（避免区服名被省略号折叠）。<br>v8.8：支持还价的账号在卡片区服名旁显示「可还价」超市价签（亮黄底红字、斜角价格贴）；云端数据包同步也保存该标记。<br>v8.7：修复真机扫码登录成功后未自动切回应用的问题（登录确认后立即且多次尝试切回，兼容各家系统后台启动限制；若仍被拦截，悬浮窗会变成「点此返回」按钮并弹出通知，点一下即可回到应用）。<br>v8.6：修复部分真机扫码登录不弹悬浮窗的问题（登录页改为加载开始就识别登录框并自动重试抓取二维码，兼容页面加载慢的设备）；首次登录未开悬浮窗权限时改为弹窗说明，可选「去开启」或「应用内显示」。<br>v8.5：神兽数量挪到卡片顶部（区服与价格之间），用炫彩金色徽标高亮显示「神兽 N只」；没有神兽的账号不显示。<br>v8.4：搜索结果卡片新增「神兽数量」（按图鉴神兽档位统计账号拥有的神兽个数，没有神兽的账号不显示）。<br>v8.3：排序新增「情绪数量」（按账号情绪称号个数排序，支持升降序；同数量按折后价从低到高）。<br>v8.2：搜索页新增「元素灵韵等级≥ / ≤」筛选（按 6 个灵韵位合计等级 0-42，如填 30 只看合计≥30 级的号，留空不限）。<br>v8.1：图鉴「服装」新增分类（背饰/发型/幻兵/耳饰/腰饰/服饰/饰品/首饰/头饰/胸饰），可切换分类浏览并支持名称搜索。<br>v8.0：搜索页新增「情绪数量＞」筛选（填 3 即只看情绪数量大于 3 的账号，留空不限）。<br>v7.9：登录改为悬浮窗只显示二维码且不刷新（可拖动、存图、刷新、关闭），可截屏或「存图」后去 QQ 扫一扫→相册选图确认登录，成功后自动切回应用。<br>v5.3：结果卡片「元素灵蕴」显示六个灵韵合计等级（最高42），点击展开看每个灵韵的等级。<br>v5.1：不选任何关键词时点「开始搜索」即搜索全部账号（云端/实时两种模式都生效）。<br>v5.0：新增「云端快速搜索」——启动自动下载云端账号数据包，本地秒出结果并标注数据更新时间，可随时切回「实时搜索」；数据包由配套的 PC 自用同步工具生成上传。<br>v4.9：自定义输入关键词默认关闭，搜索页改为「去选择搜号关键词」按钮（跳图鉴勾选），设置里可开启自定义输入。<br>v4.8：图鉴新增「情绪」分类，勾选情绪称号可按情绪筛选搜索；结果卡片显示「X个情绪」，点击展开具体情绪。修正情绪数据源为头像框（FrameList），不再用普通称号误判。<br>v4.7：重新加入交流群（新群号 249354616），设置页可一键复制。<br>v4.6：修复搜索页筛选区按钮与输入框上下挤在一起、边缘错位的问题。<br>v4.5：区服筛选合并 iOS/安卓（统一显示「区号·渠道」），顶部新增全部/微信/QQ 渠道快捷切换。<br>v4.4：新增「区服筛选」，可从搜索结果中多选区服查看（支持全选/清空）。<br>v4.3：结果卡片不再显示「角色名已隐藏」占位文字，改为直接展示区服信息。<br>v4.2：移除「显示游戏角色名」功能，角色名一律不显示，更保护原号主隐私。<br>v4.1：登录卡片新增高亮提示，给出账号密码登录、分屏扫码、截图扫码三种登录方式建议。<br>v4.0：平台筛选由单选改为多选，可同时勾选安卓QQ/安卓微信/iOS QQ/iOS微信中的多个。<br>v3.9：移除交流群入口与相关公告。<br>v3.8：新增新手教程（首次启动自动弹出，设置页可随时重看）；启动默认进入图鉴页。<br>v3.7：修复官方详情页仍要扫码的问题——跳转时把本机登录态写入官网域 cookie，详情页直接识别为已登录。<br>v3.6：「官方详情」改为应用内打开，共享扫码登录态，不必每次跳转都重新扫码；页面内可直接返回或改用浏览器打开。<br>v3.5：每个账号卡片新增「官方详情 ↗」按钮，点击用系统浏览器打开该账号在心悦官网的详情页，不打断当前搜索。<br>v3.4：勾玉/婴玉高亮改为——仅回归服账号的勾玉红色显示，普通账号勾玉加婴玉合计≥4500 时绿色显示，其余不高亮。<br>v3.3：排序新增「勾玉+婴玉」合计；自动识别回归服（官方公布的 WX347/292、QQ362/306 等）并用红色高亮标注，勾玉/婴玉数值也改为红色高亮；回归服名单可通过云公告更新，无需发版。<br>v3.2：修复已扫码登录后设置页仍显示「尚未登录」的问题，登录状态现在会正确显示「已登录」。<br>v3.1：新增「云公告」，作者可发布版本/活动/重要说明，打开软件自动提示未读公告，设置页可随时查看全部历史公告。<br>v2.9：修复首次启动时免责条款与开屏动画同时出现、且倒计时在开屏期间被消耗的问题，改为开屏结束后再弹条款并重新计时。<br>v2.8：修复桌面图标显示为默认安卓机器人，改用 mipmap 图标资源。<br>v2.7：修复开屏视频加载前闪出默认播放按钮图标的问题。<br>v2.6：修复开屏动画启动前短暂闪出主界面的问题。<br>v2.5：更换开屏动画视频。<br>v2.4：新增启动开屏动画，设置可选永不查看/每日首次/每次启动，默认永不查看（首次安装仍展示一次）。<br>v2.3：新增「暂停搜索」，暂停时停止获取新数据并显示已筛选账号，再点继续恢复。<br>v2.2：设置页「条款与说明」改为与首次启动一致的完整万字条款。<br>v2.1：首次进入软件需阅读并同意万字免责条款、用户协议与隐私政策，同意后才能使用。<br>v2.0：条款弹窗加 10 秒倒计时，倒计时结束前无法点同意。<br>v1.7：新增 GitHub 备用更新源，主源不可用时自动切换。<br>v1.6：云更新地址改为内置，界面只保留检查更新。<br>v1.5：新增云更新（设置页填版本清单地址后可检查并下载安装）。<br>v1.4：搜索命中实时显示；新增价格上下限筛选；新增勾玉折价基数自定义；修复删除关键词后图鉴选中态不同步；移除登录态字段显示和内置默认登录态，保留 QQ 扫码入口，需各自登录自己的账号；搜索提速，筛选与拉取并行，完成后一次性显示结果；新增命中数量排序。<br>v1.3：新增内置网页 QQ 官方授权登录。<br>v1.2：移除顶部标题栏；新增条款说明、搜索缓存与清空、收藏、后台常驻与通知栏进度。</p>
       </details>
     </div>
   </section>
@@ -289,6 +356,15 @@
     </div>
   </div>
 </div>
+<!-- 登录态失效提示弹窗（v16.16） -->
+<div class="modal-mask" id="login-tip-mask">
+  <div class="modal">
+    <div class="modal-h"><b>登录态已失效</b><button class="modal-x" id="login-tip-x" aria-label="关闭">×</button></div>
+    <div class="modal-body" id="login-tip-body" style="font-size:13px;line-height:1.7">检测发现本机登录态无效或已过期，请重新扫码登录自己的账号。</div>
+    <div class="modal-f"><button class="btn secondary" id="login-tip-later">稍后再说</button><button class="btn green" id="login-tip-go">去登录</button></div>
+  </div>
+</div>
+
 <!-- 云公告弹窗 -->
 <div class="modal-mask" id="notice-mask">
   <div class="modal">
@@ -302,7 +378,7 @@
   <div class="tutorial-card">
     <button class="tutorial-skip" id="tutorial-skip">跳过</button>
     <div class="tutorial-illustration" id="tutorial-illustration"></div>
-    <div class="tutorial-step" id="tutorial-step">第 1 / 6 步</div>
+    <div class="tutorial-step" id="tutorial-step">第 1 / 10 步</div>
     <h3 class="tutorial-title" id="tutorial-title"></h3>
     <div class="tutorial-body" id="tutorial-body"></div>
     <button class="tutorial-go" id="tutorial-go" style="display:none">前往对应页面 →</button>
@@ -370,17 +446,23 @@
     <div class="zone-channel" id="zone-channel-seg">
       <button class="on" data-zc="all">全部</button><button data-zc="wx">微信</button><button data-zc="qq">QQ</button>
     </div>
-    <div class="zone-search"><input type="text" id="zone-search-input" placeholder="搜索区服（输入区号，如 142）" autocomplete="off"></div>
+    <div class="zone-quick" style="margin-top:6px">
+      <button class="btn secondary" data-zm="wx">微信合区</button>
+      <button class="btn secondary" data-zm="qq">QQ合区</button>
+      <span style="font-size:11px;color:var(--m-ink3,var(--muted));margin-left:auto">输入区号查合区</span>
+    </div>
+    <div class="zone-search cat-search-wrap" style="flex:none"><input type="text" id="zone-search-input" placeholder="搜索区服（输入区号，如 142）" autocomplete="off"><button type="button" class="cat-search-clear" data-clear="zone-search-input" title="清空" style="display:none">×</button></div>
     <div class="zone-quick">
       <button class="btn secondary" id="zone-all">全选</button>
       <button class="btn secondary" id="zone-none">清空</button>
-      <span id="zone-count" style="font-size:11px;color:var(--muted);margin-left:auto"></span>
+      <span id="zone-count" style="font-size:11px;color:var(--m-ink3,var(--muted));margin-left:auto"></span>
     </div>
     <div class="modal-body" id="zone-list"></div>
     <div class="modal-f"><button class="btn secondary" id="zone-cancel">取消</button><button class="btn green" id="zone-apply">确定</button></div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<button type="button" class="back-top-fab" id="btn-fab-top" aria-label="回到顶部">↑</button>
 <nav>
   <button data-page="search"><span class="ico">⌕</span>搜索</button>
   <button class="on" data-page="catalog"><span class="ico">☑</span>图鉴</button>
@@ -390,6 +472,7 @@
 <script src="catalog_data.js"></script>
 <script src="emotion_data.js"></script>
 <script src="terms_data.js"></script>
+<script src="merge_zones.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

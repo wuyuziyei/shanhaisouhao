@@ -1,0 +1,1168 @@
+/* ============================================================
+   山海一点通 · 「森屿」主题 v17.9
+   ------------------------------------------------------------------
+   第三套界面，完全独立的一套排版语言（森系 · 奶油 · 玻璃拟态）：
+
+   · 奶油薄荷底 + 四层柔和色斑，模拟插画天空与林间光晕
+   · 页面顶部一条「插画色带」，卡片半透明玻璃浮在上面
+   · 卡片：超椭圆角（26px）、无描边、极柔阴影、标题前挂圆角符号块
+   · 指标区：编号功能卡（CSS counter 出 01/02，左上符号块、右上编号）
+   · 标签页：胶囊分段，选中项是渐变绿胶囊
+   · 标签 / 徽标：毛玻璃小胶囊
+   · 底部导航：悬浮大圆角，选中项用圆角方块浅绿底托起
+   · 结果卡：玻璃卡 + 顶部四色彩虹细条
+
+   与 style.css（经典）、style-desk.css（数据台）互不干扰，
+   本文件所有规则都作用域在 html.theme-mori 下。
+   ============================================================ */
+
+html.theme-mori{
+  --m-bg:#eef5f0;
+  --m-card:rgba(255,255,255,.86);
+  --m-card-solid:#ffffff;
+  --m-ink:#1e3b2e;
+  --m-ink2:#4b6a5b;
+  --m-ink3:#8ba79a;
+  --m-green:#2f6f52;
+  --m-green2:#245640;
+  --m-green-3:#3d8a68;
+  --m-mint:#e2f1e8;
+  --m-mint-2:#cfe7d8;
+  --m-line:rgba(47,111,82,.12);
+  --m-line-soft:rgba(47,111,82,.07);
+  --m-rose:#f6dde4;
+  --m-lilac:#e9e3f7;
+  --m-sky:#dceafd;
+  --m-peach:#fdeee2;
+  --m-amber:#f6d9a8;
+  --m-rose-deep:#c4556f;
+  --m-radius:26px;
+  --m-radius-sm:18px;
+  --m-shadow:0 14px 34px -24px rgba(30,59,46,.55);
+  --m-shadow-lg:0 30px 70px -34px rgba(30,59,46,.7);
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+html.theme-mori body{
+  margin:0;color:var(--m-ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:14px;line-height:1.55;
+  padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));
+  min-height:100vh;-webkit-font-smoothing:antialiased;
+  background:
+    radial-gradient(120% 52% at 8% -6%, #d9f0e3 0%, rgba(217,240,227,0) 62%),
+    radial-gradient(92% 44% at 99% 2%, #e7e0f7 0%, rgba(231,224,247,0) 58%),
+    radial-gradient(86% 42% at 82% 98%, #fdeadc 0%, rgba(253,234,220,0) 62%),
+    radial-gradient(74% 38% at 0% 86%, #dbeafd 0%, rgba(219,234,253,0) 58%),
+    linear-gradient(180deg,#f5faf6 0%,#eef5f0 42%,#e8f1eb 100%);
+  background-attachment:fixed;
+}
+html.theme-mori main{
+  position:relative;padding:14px 12px 22px;max-width:700px;margin:0 auto;
+}
+/* 顶部「插画色带」：多层柔和色斑 + 高光 */
+html.theme-mori main:before{
+  content:"";position:absolute;left:0;right:0;top:0;height:168px;z-index:0;
+  border-radius:0 0 40px 40px;
+  background:
+    radial-gradient(46% 70% at 16% 18%, rgba(255,255,255,.92), rgba(255,255,255,0) 70%),
+    radial-gradient(38% 62% at 62% 4%, rgba(224,238,255,.85), rgba(224,238,255,0) 72%),
+    radial-gradient(40% 66% at 92% 26%, rgba(253,233,222,.9), rgba(253,233,222,0) 72%),
+    radial-gradient(34% 54% at 34% 66%, rgba(233,227,247,.85), rgba(233,227,247,0) 74%),
+    linear-gradient(180deg,#e4f4ea 0%,#f0f8f2 62%,rgba(240,248,242,0) 100%);
+}
+/* 色带上的装饰花 */
+html.theme-mori main:after{
+  content:"❀";position:absolute;top:26px;right:26px;z-index:0;
+  font-size:40px;line-height:1;color:rgba(47,111,82,.16);
+}
+html.theme-mori .page{position:relative;z-index:1}
+
+/* ===== 面板 ===== */
+html.theme-mori .card{
+  position:relative;background:rgba(255,255,255,.9);
+  border:1px solid rgba(255,255,255,.78);
+  border-radius:var(--m-radius);
+  box-shadow:var(--m-shadow),inset 0 1px 0 rgba(255,255,255,.85);
+  padding:18px 16px;margin-bottom:14px;
+}
+html.theme-mori .card h2{
+  margin:0 0 16px;padding:0;border:0;background:none;border-radius:0;min-height:0;
+  font-size:19px;font-weight:700;letter-spacing:-.01em;color:var(--m-ink);
+  display:flex;align-items:center;gap:13px;
+}
+html.theme-mori .card h2:before{
+  content:"✦";flex:0 0 auto;width:36px;height:36px;border-radius:14px;
+  background:linear-gradient(140deg,#e6f4ec,#cee8d8);
+  color:var(--m-green);font-size:15px;font-weight:900;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 8px 16px -10px rgba(47,111,82,.7),inset 0 0 0 1px rgba(255,255,255,.85);
+}
+html.theme-mori .card h2 .btn{
+  margin-left:auto;background:rgba(255,255,255,.72);color:var(--m-green);
+  border:1px solid var(--m-line);border-radius:999px;padding:6px 14px;
+  font-size:11.5px;font-weight:700;box-shadow:none;flex:0 0 auto;
+}
+/* 每个面板不同的符号块 */
+html.theme-mori #page-search > .card:nth-of-type(1) h2:before{content:"⌕"}
+html.theme-mori #page-search > .card:nth-of-type(2) h2:before{content:"❋"}
+html.theme-mori #page-catalog > .card h2:before{content:"❀"}
+html.theme-mori #page-favorites > .card h2:before{content:"♡"}
+html.theme-mori #page-settings > .card:nth-of-type(1) h2:before{content:"⚙"}
+html.theme-mori #page-settings > .card:nth-of-type(2) h2:before{content:"❁"}
+html.theme-mori #page-settings > .card:nth-of-type(3) h2:before{content:"◈"}
+html.theme-mori #page-settings > .card:nth-of-type(4) h2:before{content:"↻"}
+html.theme-mori #page-settings > .card:nth-of-type(5) h2:before{content:"✉"}
+html.theme-mori #page-settings > .card:nth-of-type(6) h2:before{content:"☷"}
+
+/* ===== 表单 ===== */
+html.theme-mori label{font-size:12px;color:var(--m-ink2);display:block;margin:14px 0 6px;font-weight:700}
+html.theme-mori input,html.theme-mori select,html.theme-mori textarea{
+  width:100%;border:1px solid var(--m-line);border-radius:16px;padding:12px 14px;
+  font-size:14px;background:rgba(255,255,255,.9);color:var(--m-ink);
+  outline:none;font-family:inherit;line-height:1.4;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9);
+  transition:border-color .16s,box-shadow .16s,background .16s;
+}
+html.theme-mori input:focus,html.theme-mori select:focus,html.theme-mori textarea:focus{
+  background:#fff;border-color:#93cbb0;box-shadow:0 0 0 4px rgba(147,203,176,.24);
+}
+html.theme-mori input::placeholder,html.theme-mori textarea::placeholder{color:var(--m-ink3)}
+html.theme-mori input[type=checkbox],html.theme-mori input[type=radio]{width:19px;height:19px;padding:0;accent-color:var(--m-green);flex:0 0 auto}
+html.theme-mori select{
+  appearance:none;-webkit-appearance:none;padding-right:30px;cursor:pointer;
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%234b6a5b' d='M0 0h10L5 6z'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center;background-size:9px 6px;
+}
+html.theme-mori select#sort,html.theme-mori select#cfg-match-mode,html.theme-mori select#cfg-splash,html.theme-mori select#cfg-theme{padding-right:30px !important}
+html.theme-mori .row{display:flex;gap:9px;align-items:center}
+html.theme-mori .row>*{flex:1;min-width:0}
+html.theme-mori .row+.row{margin-top:9px}
+
+/* ===== 按钮 ===== */
+html.theme-mori .btn{
+  border:0;border-radius:16px;padding:13px 16px;font-size:14px;font-weight:700;
+  color:#fff;background:linear-gradient(135deg,var(--m-green-3),var(--m-green2));
+  cursor:pointer;flex:1;font-family:inherit;line-height:1.35;
+  box-shadow:0 14px 26px -16px rgba(36,86,64,.95);
+  transition:transform .08s,box-shadow .16s;
+}
+html.theme-mori .btn:active{transform:scale(.98);box-shadow:0 8px 16px -12px rgba(36,86,64,.9)}
+html.theme-mori .btn.secondary{
+  background:rgba(255,255,255,.9);color:var(--m-green);
+  border:1px solid var(--m-line);box-shadow:0 10px 20px -16px rgba(30,59,46,.8);
+}
+html.theme-mori .btn.green{background:linear-gradient(135deg,#4bb98a,#2f8f68);border:0}
+html.theme-mori .btn.red{background:linear-gradient(135deg,#e0788d,#c4556f);border:0}
+html.theme-mori #btn-pause.green{background:linear-gradient(135deg,#4bb98a,#2f8f68)}
+html.theme-mori .btn:disabled{
+  opacity:1;background:rgba(255,255,255,.6);color:var(--m-ink3);
+  border:1px solid var(--m-line-soft);box-shadow:none;cursor:not-allowed;
+}
+
+/* ===== 胶囊分段 ===== */
+html.theme-mori .seg{
+  display:flex;background:rgba(255,255,255,.68);
+  border:1px solid var(--m-line-soft);border-radius:22px;
+  padding:5px;gap:5px;margin:12px 0;overflow-x:auto;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9);
+}
+html.theme-mori .seg::-webkit-scrollbar{height:0}
+html.theme-mori .seg button{
+  flex:1 0 auto;border:0;background:transparent;color:var(--m-ink2);
+  padding:9px 14px;border-radius:17px;margin:0;
+  font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;white-space:nowrap;
+  transition:background .18s,color .18s,box-shadow .18s;
+}
+html.theme-mori .seg button.on{
+  background:linear-gradient(135deg,var(--m-green-3),var(--m-green2));color:#fff;
+  font-weight:700;box-shadow:0 10px 20px -12px rgba(36,86,64,.95);
+}
+html.theme-mori .seg button.seg-disabled{opacity:.45;cursor:not-allowed;color:var(--m-ink3)}
+html.theme-mori #cat-seg{gap:4px}
+html.theme-mori #cat-seg button{flex:0 0 auto;padding:9px 13px;font-size:12.5px}
+html.theme-mori #cloth-seg{margin-top:-4px}
+html.theme-mori #cloth-seg button{flex:1 1 15%;padding:8px 6px;font-size:12px}
+
+/* ===== 关键词胶囊 ===== */
+html.theme-mori .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+html.theme-mori .chip{
+  background:rgba(255,255,255,.88);color:var(--m-green);border:1px solid var(--m-line);
+  border-radius:999px;padding:6px 13px;font-size:12px;font-weight:700;
+  display:inline-flex;align-items:center;gap:6px;box-shadow:0 8px 16px -14px rgba(30,59,46,.8);
+}
+html.theme-mori .chip span{cursor:pointer;font-weight:700;color:var(--m-ink3)}
+html.theme-mori .chip.opt{background:rgba(226,241,232,.9);color:#2a7a5b}
+html.theme-mori .chip.cat{background:rgba(255,255,255,.72);color:var(--m-ink2)}
+
+/* ===== 状态条 ===== */
+html.theme-mori .stats{
+  display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
+  font-size:12px;color:var(--m-ink2);margin:2px 0 12px;padding-bottom:11px;
+  border-bottom:1px dashed rgba(47,111,82,.2);
+}
+html.theme-mori .status-box{display:flex;flex-direction:column;gap:3px;min-width:0;line-height:1.4}
+html.theme-mori .hit-count{color:var(--m-green);font-weight:800}
+html.theme-mori #sort-wrap{display:flex;align-items:center;gap:5px;white-space:nowrap;flex:0 0 auto}
+html.theme-mori .progress{height:7px;background:rgba(47,111,82,.09);border-radius:99px;overflow:hidden;margin-bottom:12px}
+html.theme-mori .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8fd3b4,#4bb98a);border-radius:99px;transition:width .2s}
+
+/* ===== 结果卡 ===== */
+html.theme-mori .result{
+  position:relative;overflow:hidden;
+  background:rgba(255,255,255,.93);
+  border:1px solid rgba(255,255,255,.8);border-radius:var(--m-radius);
+  box-shadow:var(--m-shadow-lg),inset 0 1px 0 rgba(255,255,255,.85);
+  padding:17px 15px 14px;margin-bottom:14px;
+}
+html.theme-mori .result:before{
+  content:"";position:absolute;left:0;right:0;top:0;height:5px;
+  background:linear-gradient(90deg,#8fd3b4,#b9cdf7,#f3c6d9,#fbd6a6);
+}
+html.theme-mori .result.theme-black:before{background:linear-gradient(90deg,#5fa8ff,#7dd3fc,#a5b8ff,#8ab6ff)}
+html.theme-mori .result.pending{border-left:0}
+html.theme-mori .result.buy{border-left:0}
+html.theme-mori .rtop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+html.theme-mori .rname{font-weight:700;font-size:17px;flex:1;min-width:0;word-break:break-all;line-height:1.35;letter-spacing:-.01em}
+html.theme-mori .rprice{
+  color:var(--m-rose-deep);font-weight:800;font-size:25px;white-space:nowrap;
+  font-variant-numeric:tabular-nums;letter-spacing:-.025em;line-height:1.05;
+}
+html.theme-mori .price-box{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+html.theme-mori .price-line{display:flex;align-items:center;gap:6px}
+html.theme-mori .price-box .bargain-tag{margin-top:1px;align-self:flex-end}
+
+html.theme-mori .rmeta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+html.theme-mori .tag{
+  background:rgba(255,255,255,.88);color:var(--m-ink2);border:1px solid var(--m-line-soft);
+  border-radius:999px;padding:4px 11px;font-size:11px;font-weight:600;
+}
+html.theme-mori .tag.hit{background:rgba(255,255,255,.92);color:var(--m-rose-deep);border-color:rgba(196,85,111,.22)}
+html.theme-mori .tag.opt{background:rgba(226,241,232,.92);color:#2a7a5b;border-color:rgba(47,111,82,.18)}
+
+/* ===== 编号功能卡（指标区） ===== */
+html.theme-mori .rgrid{
+  display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px;
+  counter-reset:mori-kv;
+}
+html.theme-mori .kv{
+  counter-increment:mori-kv;position:relative;
+  background:rgba(255,255,255,.9);border:1px solid var(--m-line-soft);
+  border-radius:var(--m-radius-sm);padding:34px 13px 11px;min-height:0;
+  display:flex;flex-direction:column;justify-content:flex-end;gap:3px;
+  box-shadow:0 10px 22px -18px rgba(30,59,46,.75),inset 0 1px 0 rgba(255,255,255,.9);
+}
+html.theme-mori .kv:before{
+  content:"✿";position:absolute;top:10px;left:11px;width:25px;height:25px;border-radius:10px;
+  background:var(--m-mint);color:var(--m-green);font-size:12px;
+  display:flex;align-items:center;justify-content:center;
+}
+html.theme-mori .kv:after{
+  content:counter(mori-kv,decimal-leading-zero);
+  position:absolute;top:13px;right:13px;font-size:11px;font-weight:800;
+  letter-spacing:.12em;color:var(--m-ink3);opacity:.8;
+}
+html.theme-mori .rgrid .kv:nth-child(4n+2):before{content:"✦";background:var(--m-lilac);color:#6f5aa8}
+html.theme-mori .rgrid .kv:nth-child(4n+3):before{content:"❀";background:var(--m-rose);color:var(--m-rose-deep)}
+html.theme-mori .rgrid .kv:nth-child(4n+4):before{content:"◈";background:var(--m-sky);color:#3f6ea8}
+html.theme-mori .kv:not(.high-power):not(.pink-fashion):not(.black-gold):not(.red-flash):not(.diamond-cell):not(.fourcolor-cell):not(.diamond-solid){background:rgba(255,255,255,.9)}
+html.theme-mori .kv small{
+  grid-area:auto;font-size:9.5px;font-weight:700;letter-spacing:.15em;
+  text-transform:uppercase;color:var(--m-ink3);line-height:1.4;
+}
+html.theme-mori .kv b{
+  grid-area:auto;font-size:17px;color:var(--m-ink);font-weight:800;line-height:1.2;
+  font-variant-numeric:tabular-nums;letter-spacing:-.01em;
+}
+html.theme-mori .kv .emotion-btn{grid-area:auto;justify-self:start;margin-top:0;width:auto;max-width:100%}
+
+/* ===== 卡片底部 ===== */
+html.theme-mori .yr-pet-row{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
+html.theme-mori .yr-pet-badge{
+  display:inline-flex;align-items:center;gap:3px;padding:4px 12px;border-radius:999px;
+  font-size:11px;font-weight:700;line-height:1.5;white-space:nowrap;border:1px solid transparent;
+}
+html.theme-mori .yr-pet-badge b{font-size:13px;font-weight:900;font-variant-numeric:tabular-nums}
+html.theme-mori .yr-pet-badge.yr-8{background:rgba(246,217,168,.5);border-color:rgba(214,160,60,.3);color:#8a5a10}
+html.theme-mori .yr-pet-badge.yr-8 b{color:#b45309}
+html.theme-mori .yr-pet-badge.yr-5{background:rgba(233,227,247,.6);border-color:rgba(139,111,196,.24);color:#5b4496}
+html.theme-mori .yr-pet-badge.yr-5 b{color:#6d28d9}
+html.theme-mori .yr-pet-badge.yr-3{background:rgba(219,240,229,.7);border-color:rgba(60,140,100,.24);color:#20664a}
+html.theme-mori .yr-pet-badge.yr-3 b{color:#15803d}
+
+html.theme-mori .rfoot{
+  display:flex;justify-content:space-between;align-items:center;gap:9px;
+  margin:13px 0 0;padding:11px 0 0;font-size:11px;color:var(--m-ink3);
+  border-top:1px solid var(--m-line-soft);
+}
+html.theme-mori .fav-btn{
+  flex:0 0 auto;padding:7px 14px;font-size:12px;border-radius:999px;
+  border:1px solid var(--m-line);background:rgba(255,255,255,.85);color:var(--m-ink2);box-shadow:none;
+}
+html.theme-mori .fav-btn.on{background:rgba(246,221,228,.75);color:var(--m-rose-deep);border-color:rgba(196,85,111,.25)}
+html.theme-mori .empty{text-align:center;color:var(--m-ink3);padding:40px 10px;font-size:13px}
+
+/* ===== 图鉴 ===== */
+html.theme-mori .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+html.theme-mori .item{
+  background:rgba(255,255,255,.86);border:1px solid var(--m-line-soft);
+  border-radius:var(--m-radius-sm);padding:12px;display:flex;justify-content:space-between;
+  align-items:center;font-size:13px;cursor:pointer;
+  box-shadow:0 10px 22px -18px rgba(30,59,46,.8);
+}
+html.theme-mori .item.sel{
+  background:linear-gradient(140deg,#e4f3e9,#cee8d8);border-color:#9dd0b5;
+  color:var(--m-green2);font-weight:700;box-shadow:0 10px 20px -14px rgba(47,111,82,.7);
+}
+html.theme-mori .item small{display:block;color:var(--m-ink3);font-size:10px;margin-top:3px}
+html.theme-mori .item.sel small{color:rgba(47,111,82,.7)}
+
+/* ===== 悬浮导航 ===== */
+html.theme-mori nav{
+  position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));
+  height:66px;background:rgba(255,255,255,.9);
+  backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);
+  border:1px solid rgba(255,255,255,.85);border-radius:26px;display:flex;z-index:30;
+  box-shadow:0 26px 50px -24px rgba(30,59,46,.7);overflow:hidden;
+}
+html.theme-mori nav button{
+  flex:1;border:0;background:transparent;color:var(--m-ink3);font-size:10.5px;font-family:inherit;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;
+}
+html.theme-mori nav button.on{color:var(--m-green);font-weight:700}
+html.theme-mori nav .ico{font-size:18px;line-height:1}
+html.theme-mori nav button.on .ico{
+  width:36px;height:30px;border-radius:13px;
+  background:linear-gradient(140deg,#e4f3e9,#c8e7d5);color:var(--m-green);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 10px 18px -12px rgba(36,86,64,.95);
+}
+
+/* ===== 设置项 / 提示 ===== */
+html.theme-mori .switch{
+  display:flex;justify-content:space-between;align-items:center;gap:14px;
+  padding:13px 0;border-bottom:1px solid var(--m-line-soft);
+}
+html.theme-mori .switch:last-child{border-bottom:0}
+html.theme-mori .switch input{width:auto}
+html.theme-mori .toast{
+  position:fixed;left:50%;bottom:calc(94px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+  background:rgba(30,59,46,.94);color:#fff;padding:12px 18px;border-radius:16px;font-size:12px;
+  z-index:50;display:none;max-width:86%;text-align:center;box-shadow:0 18px 40px -18px rgba(30,59,46,.8);
+}
+
+/* ===== 开屏 ===== */
+html.theme-mori .splash{position:fixed;inset:0;background:#0d1f17;z-index:80;display:flex;align-items:center;justify-content:center;overflow:hidden}
+html[data-splash="0"] .splash{display:none}
+html.theme-mori .splash video{width:100%;height:100%;object-fit:cover;background:#0d1f17;opacity:0;transition:opacity .15s}
+html.theme-mori .splash video.ready{opacity:1}
+html.theme-mori .splash-skip{
+  position:absolute;top:calc(env(safe-area-inset-top,0px) + 18px);right:18px;
+  background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.4);
+  border-radius:999px;padding:9px 18px;font-size:13px;z-index:2;backdrop-filter:blur(8px);
+}
+
+/* ===== 弹窗 ===== */
+html.theme-mori .modal-mask{
+  position:fixed;inset:0;background:rgba(24,52,40,.34);z-index:60;display:none;
+  align-items:center;justify-content:center;padding:18px;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+html.theme-mori .modal-mask.show{display:flex}
+html.theme-mori #login-tip-mask{z-index:70}
+html.theme-mori .modal{
+  background:rgba(255,255,255,.97);border:1px solid rgba(255,255,255,.9);
+  border-radius:28px;width:100%;max-width:520px;max-height:82vh;
+  display:flex;flex-direction:column;box-shadow:var(--m-shadow-lg);overflow:hidden;
+}
+html.theme-mori .modal-h{
+  padding:13px 18px;border-bottom:1px solid var(--m-line-soft);display:flex;
+  align-items:center;justify-content:space-between;
+  background:linear-gradient(135deg,#eaf6ef,#f3f0fb);
+}
+html.theme-mori .modal-h b{font-size:15px;color:var(--m-ink)}
+html.theme-mori .modal-x{border:0;background:none;font-size:20px;color:var(--m-ink3);line-height:1;padding:0 4px;cursor:pointer}
+html.theme-mori .modal-tabs{display:flex;border-bottom:1px solid var(--m-line-soft);background:rgba(255,255,255,.6)}
+html.theme-mori .modal-tabs button{
+  flex:1;border:0;background:none;padding:10px 4px;font-size:12px;color:var(--m-ink2);
+  font-family:inherit;cursor:pointer;border-bottom:2px solid transparent;
+}
+html.theme-mori .modal-tabs button.on{color:var(--m-green);font-weight:800;border-bottom-color:var(--m-green);background:rgba(255,255,255,.8)}
+html.theme-mori .modal-body{padding:15px 17px;overflow-y:auto;font-size:12.5px;line-height:1.9;color:var(--m-ink2);-webkit-overflow-scrolling:touch}
+html.theme-mori .modal-body h3{color:var(--m-ink);font-size:13px;margin:14px 0 6px}
+html.theme-mori .modal-body p{margin:6px 0}
+html.theme-mori .modal-f{padding:13px 17px;border-top:1px solid var(--m-line-soft);display:flex;gap:10px;background:rgba(246,251,247,.9)}
+html.theme-mori .modal-f .btn{flex:1}
+html.theme-mori .first-mask{z-index:70;background:rgba(24,52,40,.4);padding:12px}
+html.theme-mori .first-mask .modal{max-height:92vh}
+html.theme-mori .first-mask .modal-h{background:linear-gradient(135deg,#eaf6ef,#f3f0fb);border-bottom:1px solid var(--m-line-soft)}
+html.theme-mori .first-mask .modal-h b{font-size:14px;color:var(--m-ink)}
+html.theme-mori .first-mask .modal-body{white-space:pre-wrap;font-size:12px;line-height:1.9}
+html.theme-mori .first-mask .modal-body h3{font-size:13px;color:var(--m-ink);margin:12px 0 4px}
+html.theme-mori loading{display:block;text-align:center;color:var(--m-ink3);padding:20px}
+
+/* ===== 云公告 ===== */
+html.theme-mori .notice-badge{
+  display:inline-block;min-width:18px;height:18px;line-height:18px;padding:0 5px;border-radius:9px;
+  background:var(--m-rose-deep);color:#fff;font-size:11px;font-weight:700;text-align:center;vertical-align:middle;
+}
+html.theme-mori .notice-tag{
+  display:inline-block;background:rgba(226,241,232,.9);color:var(--m-green);
+  border:1px solid var(--m-line);border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700;vertical-align:middle;
+}
+html.theme-mori .notice-date{color:var(--m-ink3);font-size:11px;margin-left:6px}
+html.theme-mori .notice-new{
+  display:inline-block;background:rgba(246,221,228,.8);color:var(--m-rose-deep);
+  border:1px solid rgba(196,85,111,.22);border-radius:999px;padding:2px 8px;font-size:10px;margin-left:6px;vertical-align:middle;
+}
+html.theme-mori .notice-list{margin-top:13px;display:flex;flex-direction:column;gap:9px}
+html.theme-mori .notice-item{
+  border:1px solid var(--m-line-soft);border-radius:var(--m-radius-sm);padding:12px 13px;
+  background:rgba(255,255,255,.78);
+}
+html.theme-mori .notice-item.unread{border-left:3px solid var(--m-green);background:rgba(226,241,232,.55)}
+html.theme-mori .notice-item-h{display:flex;align-items:center;flex-wrap:wrap;gap:2px}
+html.theme-mori .notice-item-title{font-size:13px;font-weight:700;color:var(--m-ink);margin:6px 0 4px}
+html.theme-mori .notice-item-body{font-size:12px;color:var(--m-ink2);line-height:1.8;word-break:break-word;white-space:normal}
+html.theme-mori .notice-empty{text-align:center;color:var(--m-ink3);font-size:12px;padding:16px 0}
+html.theme-mori .notice-popup .notice-item:first-child{margin-top:0}
+
+/* ===== 区服 / 回归服 / 勾玉 ===== */
+html.theme-mori .server-line{font-size:17px;color:var(--m-ink);font-weight:700;line-height:1.35}
+html.theme-mori .server-line.is-regress{color:#c4556f;font-weight:700}
+html.theme-mori .regress-tag{
+  display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;
+  background:var(--m-rose-deep);color:#fff;font-size:10px;font-weight:700;line-height:16px;vertical-align:middle;
+}
+html.theme-mori .jade-num{font-weight:800;font-variant-numeric:tabular-nums}
+html.theme-mori .jade-num .jade-red{color:#c4556f}
+html.theme-mori .jade-num .jade-green{color:#2a7a5b}
+
+/* ===== 官方详情 ===== */
+html.theme-mori .btn.detail-btn{
+  background:rgba(255,255,255,.85);color:var(--m-green);border:1px solid var(--m-line);
+  padding:7px 13px;font-size:11px;flex:0 0 auto;white-space:nowrap;box-shadow:none;border-radius:999px;
+}
+html.theme-mori .btn.detail-btn:active{transform:scale(.98)}
+
+/* ===== 情绪 ===== */
+html.theme-mori .emotion-btn{
+  display:block;width:100%;border:1px solid var(--m-line);background:rgba(226,241,232,.85);
+  color:var(--m-green2);border-radius:12px;padding:6px 10px;font-size:12px;font-weight:700;
+  cursor:pointer;font-family:inherit;
+}
+html.theme-mori .emotion-btn.has{background:rgba(246,217,168,.45);border-color:rgba(214,160,60,.3);color:#8a5a10}
+html.theme-mori .emotion-list{display:none;flex-wrap:wrap;gap:6px;padding:10px 0 0}
+html.theme-mori .emotion-tag{
+  background:rgba(246,217,168,.42);color:#8a5a10;border:1px solid rgba(214,160,60,.26);
+  border-radius:999px;padding:3px 10px;font-size:11px;
+}
+
+/* ===== 可还价价签 ===== */
+html.theme-mori .bargain-tag{
+  flex:0 0 auto;align-self:center;position:relative;display:inline-flex;align-items:center;
+  margin-left:0;padding:2px 8px 2px 5px;color:#b4533f;font-size:11px;font-weight:900;letter-spacing:.5px;
+  white-space:nowrap;background:repeating-linear-gradient(135deg,#ffe9c2 0 6px,#ffd9a4 6px 12px);
+  border:1.5px solid #e8a05c;border-radius:9px;
+  box-shadow:0 6px 14px -8px rgba(200,120,50,.85);
+}
+html.theme-mori .bargain-tag i{
+  display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;margin-right:3px;
+  background:#e08a4c;color:#fff;border-radius:50%;font-style:normal;font-size:10px;font-weight:900;line-height:1;
+}
+html.theme-mori .bargain-tag:after{content:none}
+
+/* ===== 神兽 / 摘星 / 元素庇护 ===== */
+html.theme-mori .god-badge{
+  flex:0 0 auto;align-self:center;white-space:nowrap;padding:3px 11px;border-radius:999px;
+  border:1px solid rgba(214,160,60,.4);background:rgba(246,217,168,.5);color:#8a5a10;
+  font-size:12px;font-weight:800;
+}
+html.theme-mori .god-badge b{font-size:15px;color:#b45309}
+html.theme-mori .god-beast-tag{
+  background:rgba(233,227,247,.72);color:#5b4496;border:1px solid rgba(139,111,196,.26);
+  border-radius:999px;font-weight:800;font-size:11px;padding:4px 11px;
+}
+html.theme-mori .zhaixing-tag{
+  background:rgba(246,221,228,.78);color:var(--m-rose-deep);border:1px solid rgba(196,85,111,.24);
+  border-radius:999px;font-weight:800;font-size:11px;padding:4px 11px;
+}
+html.theme-mori .elem-badge{
+  display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;flex:0 0 auto;
+  border-radius:50%;font-size:11px;font-weight:900;line-height:1;color:#fff;
+  border:1px solid rgba(255,255,255,.7);box-shadow:0 4px 10px -6px rgba(30,59,46,.9);
+}
+html.theme-mori .elem-badge.wood{background:linear-gradient(135deg,#7cc9a2,#2f6f52)}
+html.theme-mori .elem-badge.metal{background:linear-gradient(135deg,#f3cf8e,#c08a2c)}
+html.theme-mori .elem-badge.fire{background:linear-gradient(135deg,#f0a3b3,#c4556f)}
+html.theme-mori .elem-badge.wind{background:linear-gradient(135deg,#a8c9ef,#4b7fc0)}
+
+/* ===== 远程开关 ===== */
+html.theme-mori .app-gate{
+  position:fixed;inset:0;z-index:9999;background:rgba(24,52,40,.96);
+  display:flex;align-items:center;justify-content:center;padding:28px;
+}
+html.theme-mori .app-gate-card{
+  width:100%;max-width:380px;background:rgba(255,255,255,.97);border-radius:28px;
+  padding:34px 26px;text-align:center;box-shadow:var(--m-shadow-lg);
+}
+html.theme-mori .app-gate-ico{font-size:52px;line-height:1;margin-bottom:14px}
+html.theme-mori .app-gate-title{font-size:20px;font-weight:800;color:var(--m-ink);margin-bottom:12px}
+html.theme-mori .app-gate-msg{font-size:14px;color:var(--m-ink2);line-height:1.8;white-space:pre-wrap}
+html.theme-mori .app-gate-sub{font-size:11px;color:var(--m-ink3);margin-top:18px}
+html.theme-mori .force-bar-wrap{height:8px;background:rgba(47,111,82,.1);border-radius:99px;margin:16px 0 6px;overflow:hidden}
+html.theme-mori .force-bar{height:100%;width:0;background:linear-gradient(90deg,#8fd3b4,#4bb98a);border-radius:99px;transition:width .2s}
+html.theme-mori .force-retry{
+  margin-top:14px;border:0;border-radius:16px;padding:12px 24px;font-size:13px;font-weight:700;
+  color:#fff;background:linear-gradient(135deg,var(--m-green-3),var(--m-green2));cursor:pointer;font-family:inherit;
+}
+
+/* ===== 交流群 ===== */
+html.theme-mori .group-num{
+  font-size:26px;font-weight:800;letter-spacing:3px;color:var(--m-green);text-align:center;padding:15px;
+  background:rgba(255,255,255,.78);border:1px dashed var(--m-line);border-radius:var(--m-radius-sm);
+  cursor:pointer;user-select:all;font-variant-numeric:tabular-nums;
+}
+html.theme-mori .group-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;margin-bottom:9px;
+  background:rgba(255,255,255,.78);border:1px dashed var(--m-line);border-radius:var(--m-radius-sm);
+}
+html.theme-mori .group-row .g-label{font-size:12px;color:var(--m-ink3);font-weight:700;flex:0 0 auto}
+html.theme-mori .group-row .g-num{font-size:20px;font-weight:800;letter-spacing:1.5px;color:var(--m-green);user-select:all;flex:1;text-align:center;font-variant-numeric:tabular-nums}
+html.theme-mori .group-row .g-copy{
+  flex:0 0 auto;border:0;border-radius:999px;padding:8px 15px;font-size:12px;font-weight:700;color:#fff;
+  background:linear-gradient(135deg,var(--m-green-3),var(--m-green2));cursor:pointer;font-family:inherit;
+}
+
+/* ===== 登录提示 ===== */
+html.theme-mori .login-tip{
+  margin-top:13px;background:rgba(255,247,230,.8);border:1px solid rgba(230,180,100,.26);
+  border-left:4px solid #e0a95c;border-radius:var(--m-radius-sm);padding:12px 13px;
+  font-size:12px;color:#8a5a10;line-height:1.75;
+}
+html.theme-mori .login-tip-h{font-weight:800;color:#b45309;margin-bottom:5px;font-size:13px}
+html.theme-mori .login-tip ol{margin:6px 0 0;padding-left:20px}
+html.theme-mori .login-tip li{margin:3px 0}
+html.theme-mori .login-tip b{color:#b45309}
+
+/* ===== 平台 / 区服 ===== */
+html.theme-mori .zone-channel{display:flex;gap:8px;padding:13px 0 4px}
+html.theme-mori .zone-channel button{
+  flex:1;border:1px solid var(--m-line-soft);background:rgba(255,255,255,.82);color:var(--m-ink2);
+  border-radius:14px;padding:9px 0;font-size:13px;font-family:inherit;cursor:pointer;
+}
+html.theme-mori .zone-channel button.on{background:linear-gradient(135deg,#e4f3e9,#cee8d8);border-color:#9dd0b5;color:var(--m-green2);font-weight:700}
+html.theme-mori .zone-search{padding:9px 0 0}
+html.theme-mori .zone-search input{width:100%;border-radius:14px}
+html.theme-mori .zone-quick{display:flex;gap:8px;align-items:center;padding:11px 0;border-bottom:1px solid var(--m-line-soft)}
+html.theme-mori .zone-quick .btn{padding:7px 14px;font-size:12px}
+html.theme-mori .zone-quick .btn.on{background:linear-gradient(135deg,#e4f3e9,#cee8d8);border-color:#9dd0b5;color:var(--m-green2);font-weight:700}
+html.theme-mori .merge-group{border:1px solid var(--m-line-soft);border-radius:var(--m-radius-sm);margin:0 0 9px;padding:9px 11px;background:rgba(255,255,255,.7)}
+html.theme-mori .merge-group-h{display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:6px}
+html.theme-mori .merge-group-h b{color:var(--m-green)}
+html.theme-mori .merge-group-b{display:flex;flex-wrap:wrap;gap:5px}
+html.theme-mori .merge-group-b .info-tag.on{background:rgba(226,241,232,.9);border-color:var(--m-line);color:var(--m-green);font-weight:700}
+html.theme-mori .btn.merge-pick{flex:0 0 auto}
+html.theme-mori .btn.merge-pick.on{background:linear-gradient(135deg,var(--m-green-3),var(--m-green2));color:#fff;border:0}
+html.theme-mori .pc-btn{text-align:left;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:12px 14px}
+html.theme-mori .pc-opt{display:flex;align-items:center;gap:10px;padding:13px 2px;border-bottom:1px solid var(--m-line-soft);font-size:14px;color:var(--m-ink);cursor:pointer}
+html.theme-mori .pc-opt:last-child{border-bottom:0}
+html.theme-mori .pc-opt input{width:19px;height:19px;accent-color:var(--m-green);flex:0 0 auto}
+
+/* ===== 新手教程 ===== */
+html.theme-mori .tutorial-mask{z-index:80;background:rgba(24,52,40,.42)}
+html.theme-mori .tutorial-card{
+  position:relative;background:rgba(255,255,255,.98);border-radius:28px;width:100%;max-width:440px;
+  max-height:90vh;overflow:hidden;display:flex;flex-direction:column;padding:28px 24px 24px;
+  box-shadow:var(--m-shadow-lg);text-align:center;
+}
+html.theme-mori .tutorial-skip{position:absolute;top:14px;right:16px;border:0;background:none;color:var(--m-ink3);font-size:13px;font-family:inherit;cursor:pointer;padding:4px 6px}
+html.theme-mori .tutorial-illustration{font-size:56px;line-height:1.2;margin:6px 0 10px;flex:0 0 auto}
+html.theme-mori .tutorial-step{font-size:11px;color:var(--m-green);font-weight:800;letter-spacing:.18em;flex:0 0 auto}
+html.theme-mori .tutorial-title{font-size:19px;color:var(--m-ink);margin:9px 0 13px;font-weight:800;flex:0 0 auto}
+html.theme-mori .tutorial-body{font-size:13px;color:var(--m-ink2);line-height:1.9;text-align:left;min-height:110px;flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:4px}
+html.theme-mori .tutorial-body b{color:var(--m-ink)}
+html.theme-mori .tutorial-go{
+  display:inline-block;flex:0 0 auto;margin-top:10px;border:0;background:none;color:var(--m-green);
+  font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;padding:7px 12px;border-radius:12px;
+}
+html.theme-mori .tutorial-go:active{background:rgba(47,111,82,.1)}
+html.theme-mori .tutorial-dots{display:flex;justify-content:center;gap:7px;margin:17px 0 5px;flex:0 0 auto}
+html.theme-mori .tutorial-dots i{width:7px;height:7px;border-radius:50%;background:#cfe0d7;transition:.2s}
+html.theme-mori .tutorial-dots i.on{width:20px;border-radius:4px;background:var(--m-green)}
+html.theme-mori .tutorial-actions{display:flex;gap:10px;margin-top:15px;flex:0 0 auto}
+html.theme-mori .tutorial-actions .btn{flex:1}
+
+/* ===== 自定义关键词 ===== */
+html.theme-mori .goto-catalog-btn{
+  width:100%;text-align:center;font-weight:700;color:var(--m-green);border-style:dashed;
+  background:rgba(226,241,232,.7);border-color:var(--m-line);border-radius:16px;
+}
+html.theme-mori .goto-catalog-btn:active{transform:scale(.99);background:rgba(210,234,222,.85)}
+
+/* ===== 图鉴搜索 ===== */
+html.theme-mori .cat-search-wrap{position:relative;flex:1;min-width:0}
+html.theme-mori .cat-search-wrap input{width:100%;padding-right:38px}
+html.theme-mori .cat-search-clear{
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:transparent;
+  color:#c4556f;font-size:22px;font-weight:700;line-height:1;width:30px;height:30px;cursor:pointer;padding:0;
+}
+
+/* ===== 属性筛选 ===== */
+html.theme-mori .attr-group-title{
+  font-size:12px;font-weight:800;color:var(--m-green);margin:13px 0 5px;padding:6px 12px;
+  background:rgba(226,241,232,.75);border-radius:999px;
+}
+html.theme-mori .attr-row{display:flex;align-items:center;gap:7px;margin:5px 0}
+html.theme-mori .attr-row span{flex:1;font-size:12px;color:var(--m-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.theme-mori .attr-row input{width:92px;flex:0 0 92px;padding:7px;font-size:12px;text-align:center;border-radius:12px}
+html.theme-mori .attr-hint{font-size:11px;color:var(--m-ink3);line-height:1.7;margin-bottom:6px}
+
+/* ===== 官方信息 ===== */
+html.theme-mori .info-box{display:flex;flex-direction:column;justify-content:space-between;padding:8px 6px;grid-column:1 / -1;gap:5px}
+/* 「官方信息」这一格不是数据格：不加符号块与编号 */
+html.theme-mori .kv.info-box:before,
+html.theme-mori .kv.info-box:after{display:none}
+html.theme-mori .kv.info-box{counter-increment:none}
+html.theme-mori .info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+html.theme-mori .info-chip{
+  background:rgba(226,241,232,.8);color:var(--m-green);border:1px solid var(--m-line-soft);
+  border-radius:11px;font-size:9.5px;line-height:1;padding:7px 0;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit;
+}
+html.theme-mori .info-chip:active{background:rgba(210,234,222,.95)}
+html.theme-mori .info-box small{font-size:9.5px;text-align:center;color:var(--m-ink3);letter-spacing:.12em}
+html.theme-mori .info-tabs{display:flex;gap:5px;padding:9px 0 5px;overflow-x:auto;flex-shrink:0}
+html.theme-mori .info-tabs button{
+  flex:1 0 auto;border:1px solid var(--m-line-soft);background:rgba(255,255,255,.8);color:var(--m-ink2);
+  border-radius:12px;padding:8px 12px;font-size:12px;font-weight:700;white-space:nowrap;font-family:inherit;cursor:pointer;
+}
+html.theme-mori .info-tabs button.on{background:linear-gradient(135deg,var(--m-green-3),var(--m-green2));color:#fff;border-color:transparent}
+html.theme-mori .info-note{font-size:11px;color:var(--m-ink3);margin:2px 0 6px}
+html.theme-mori .info-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:7px 0 2px}
+html.theme-mori .info-sum>div{background:rgba(255,255,255,.8);border:1px solid var(--m-line-soft);border-radius:14px;padding:8px 4px;text-align:center}
+html.theme-mori .info-sum b{display:block;font-size:16px;color:var(--m-green);font-variant-numeric:tabular-nums}
+html.theme-mori .info-sum small{font-size:10px;color:var(--m-ink3)}
+html.theme-mori .info-tags{display:flex;flex-wrap:wrap;gap:6px;margin:3px 0 5px}
+html.theme-mori .info-tag{background:rgba(255,255,255,.8);border:1px solid var(--m-line-soft);border-radius:999px;padding:4px 10px;font-size:11px;color:var(--m-ink);line-height:1.35}
+html.theme-mori .pet-target-list{display:flex;flex-wrap:wrap;gap:6px;margin:3px 0 5px}
+html.theme-mori .pet-target-chip{
+  display:inline-flex;align-items:center;gap:4px;padding:4px 11px;border-radius:999px;
+  border:1px solid var(--m-line-soft);background:rgba(255,255,255,.8);font-size:11px;color:var(--m-ink);cursor:pointer;
+}
+html.theme-mori .pet-target-chip.on{background:rgba(226,241,232,.95);border-color:#9dd0b5;color:var(--m-green2);font-weight:700}
+html.theme-mori .pet-target-chip i{font-style:normal;color:var(--m-rose-deep);font-weight:900}
+html.theme-mori .pet-target-add{
+  padding:4px 12px;border:1px dashed var(--m-green);border-radius:999px;background:transparent;
+  color:var(--m-green);font-size:13px;font-weight:900;line-height:1.35;cursor:pointer;font-family:inherit;
+}
+html.theme-mori .pet-target-add:active{background:rgba(226,241,232,.9)}
+html.theme-mori .pet-tag{cursor:pointer;font-family:inherit}
+html.theme-mori .pet-tag.on{background:rgba(226,241,232,.95);border-color:#9dd0b5;color:var(--m-green2);font-weight:700}
+html.theme-mori .pet-detail-panel{
+  flex:0 0 100%;margin:4px 0 7px;padding:10px 11px;background:rgba(255,255,255,.8);
+  border:1px solid var(--m-line-soft);border-radius:14px;
+}
+html.theme-mori .pet-panel-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:800;color:var(--m-ink);margin-bottom:5px}
+html.theme-mori .pet-panel-fv{color:#b45309;font-size:11px;font-weight:700}
+html.theme-mori .pet-panel-sub{font-size:11px;font-weight:800;color:var(--m-green);margin:8px 0 4px;letter-spacing:.06em}
+html.theme-mori .pet-panel-sub.tier-dh{color:#b45309}
+html.theme-mori .pet-panel-sub.tier-main{color:#3f6ea8}
+html.theme-mori .pet-panel-sub.tier-other{color:var(--m-ink3)}
+html.theme-mori .info-empty{font-size:11px;color:var(--m-ink3);padding:4px 0}
+html.theme-mori .info-kv-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:5px 9px}
+html.theme-mori .info-kv{
+  display:flex;justify-content:space-between;align-items:center;gap:6px;background:rgba(255,255,255,.78);
+  border:1px solid var(--m-line-soft);border-radius:11px;padding:5px 9px;min-width:0;
+}
+html.theme-mori .info-kv span{font-size:11px;color:var(--m-ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.theme-mori .info-kv b{font-size:12px;color:var(--m-ink);white-space:nowrap}
+
+/* ===== 折叠面板 ===== */
+html.theme-mori .sb-fold-btn{display:flex;align-items:center;gap:6px;list-style:none;cursor:pointer;text-align:left}
+html.theme-mori .sb-fold-btn::-webkit-details-marker{display:none}
+html.theme-mori .sb-fold-btn .sb-arrow{transition:transform .15s}
+html.theme-mori .sb-fold[open] .sb-arrow{transform:rotate(180deg)}
+html.theme-mori .sb-fold-body{padding:3px 0}
+html.theme-mori .sb-clear-btn{
+  border:1px solid var(--m-line);background:rgba(255,255,255,.85);color:var(--m-green);
+  border-radius:999px;padding:3px 10px;font-size:11px;line-height:1.4;cursor:pointer;font-family:inherit;
+}
+
+/* ===== 条款 ===== */
+html.theme-mori .legal details{border-top:1px solid var(--m-line-soft);padding:11px 0}
+html.theme-mori .legal details:first-of-type{border-top:0}
+html.theme-mori .legal summary{cursor:pointer;color:var(--m-green);font-weight:700;font-size:13px}
+html.theme-mori .legal p{margin:8px 0 0;color:var(--m-ink2);font-size:12px;line-height:1.8}
+html.theme-mori .legal p.legal-full{white-space:pre-wrap;word-break:break-word}
+
+/* ============================================================
+   炫彩特效层（保留原有效果，色彩与森屿风格调和）
+   ============================================================ */
+html.theme-mori .tag.tag-orange-fx{
+  position:relative;overflow:hidden;background:linear-gradient(110deg,#fff2d6,#ffcf7a,#f3a93f,#ffe6b8,#ffcf7a);
+  background-size:230% 100%;color:#7a4a08;font-weight:900;border:1px solid rgba(214,160,60,.45);
+  box-shadow:0 3px 10px -7px rgba(214,160,60,.6);animation:godShine 2.4s linear infinite;
+}
+html.theme-mori .tag.tag-red-fx{
+  position:relative;overflow:hidden;background:linear-gradient(110deg,#ffd9e1,#f4879c,#cf4f6d,#f7a7b8,#f4879c,#ffd9e1);
+  background-size:240% 100%;color:#fff;font-weight:900;border:1px solid rgba(207,79,109,.45);
+  box-shadow:0 3px 10px -7px rgba(207,79,109,.55);animation:rfShine 2.2s linear infinite;
+}
+html.theme-mori .tag.tag-public-fx{
+  position:relative;overflow:hidden;background:linear-gradient(110deg,#dbeafe,#8fbcf5,#3f6ea8,#9ed0f7,#dbeafe);
+  background-size:240% 100%;color:#fff;font-weight:900;border:1px solid rgba(63,110,168,.45);
+  box-shadow:0 3px 10px -7px rgba(63,110,168,.55);animation:pfShine 2.1s linear infinite;
+}
+html.theme-mori .tag.tag-buy-fx{
+  position:relative;overflow:hidden;background:linear-gradient(110deg,#ffe4e6,#f79aa9,#cf4f6d,#f7bcc6,#ffe4e6);
+  background-size:240% 100%;color:#fff;font-weight:900;border:1px solid rgba(207,79,109,.45);
+  box-shadow:0 6px 16px -8px rgba(207,79,109,.9);animation:rfShine 2.1s linear infinite;
+}
+html.theme-mori .kv.high-power{
+  position:relative;background:linear-gradient(140deg,#fff4de,#ffd99a,#f79a6a,#f4c98f,#fff4de);
+  background-size:230% 100%;box-shadow:0 8px 20px -12px rgba(220,140,60,.95);animation:hpShine 2.4s linear infinite;overflow:hidden;
+}
+html.theme-mori .kv.high-power b{color:#7a4a12;font-size:17px;font-weight:900}
+html.theme-mori .kv.high-power small{color:#8a5a10;font-weight:800;letter-spacing:.12em}
+html.theme-mori .hp-badge{
+  position:absolute;top:6px;right:28px;bottom:auto;font-size:9px;font-weight:900;color:#fff;
+  background:linear-gradient(90deg,#f0913f,#c4556f);border-radius:999px;padding:1px 7px;
+}
+html.theme-mori .kv.pink-fashion{
+  position:relative;background:linear-gradient(140deg,#ffffff,#ffd9ec,#f7a8cc,#ffe2f1,#ffffff,#ffcfe6);
+  background-size:230% 100%;box-shadow:0 8px 20px -12px rgba(230,120,180,.95);animation:pfShine 2.2s linear infinite;overflow:hidden;
+}
+html.theme-mori .kv.pink-fashion b{color:#a03c72;font-size:17px;font-weight:900}
+html.theme-mori .kv.pink-fashion small{color:#a03c72;font-weight:800;letter-spacing:.12em}
+html.theme-mori .pf-badge{
+  position:absolute;top:6px;right:28px;bottom:auto;font-size:9px;font-weight:900;color:#fff;
+  background:linear-gradient(90deg,#f06fb0,#9a6ad8);border-radius:999px;padding:1px 7px;
+}
+html.theme-mori .kv.black-gold{
+  background:linear-gradient(120deg,#2b6ea8,#194b7c,#3f8ed0,#1b4c80,#2b6ea8);
+  background-size:230% 100%;box-shadow:0 8px 20px -12px rgba(30,90,160,.95);animation:bgShine 2.4s linear infinite;
+}
+html.theme-mori .kv.black-gold b{color:#ffe9a8;font-weight:900}
+html.theme-mori .kv.black-gold small{color:#cfe3ff;font-weight:800;letter-spacing:.12em}
+html.theme-mori .kv.black-gold .emotion-btn{background:transparent;border-color:rgba(255,233,168,.5);color:#ffe9a8;box-shadow:none}
+html.theme-mori .kv.red-flash{
+  position:relative;background:linear-gradient(140deg,#fde8ee,#f8c3d1,#ef93a9,#f8c3d1,#fde8ee);
+  background-size:230% 100%;box-shadow:0 8px 20px -12px rgba(210,110,140,.9);animation:rfShine 2.2s linear infinite;overflow:hidden;
+}
+html.theme-mori .kv.red-flash b{color:#a83d5c;font-weight:900;font-size:17px}
+html.theme-mori .kv.red-flash small{color:#a83d5c;font-weight:800;letter-spacing:.12em}
+html.theme-mori .kv.diamond-cell{
+  position:relative;background:linear-gradient(140deg,#ffffff,#d8ecff,#a9d3f7,#7fb5e8,#d8ecff,#ffffff);
+  background-size:230% 100%;box-shadow:0 8px 20px -12px rgba(90,150,215,.95);animation:diamondShine 2.2s linear infinite;overflow:hidden;
+}
+html.theme-mori .kv.diamond-cell .emotion-btn{background:transparent;border-color:rgba(63,110,168,.3);color:#2f5f96;box-shadow:none}
+html.theme-mori .kv.diamond-cell small{color:#2f5f96;font-weight:800;letter-spacing:.12em}
+html.theme-mori .diamond-badge{
+  position:absolute;top:6px;right:28px;bottom:auto;font-size:9px;font-weight:900;color:#fff;
+  background:linear-gradient(90deg,#7fb5e8,#9a86d8);border-radius:999px;padding:1px 7px;z-index:2;
+}
+html.theme-mori .kv.fourcolor-cell{
+  position:relative;background:linear-gradient(110deg,#f7b8c8,#a9d3f7,#b9e6c4,#f7dca6,#f7b8c8);
+  background-size:260% 100%;box-shadow:0 8px 20px -12px rgba(150,180,130,.9);animation:fourShine 2.6s linear infinite;overflow:hidden;
+}
+html.theme-mori .kv.fourcolor-cell .emotion-btn{background:transparent;border-color:rgba(47,111,82,.3);color:#2a7a5b;box-shadow:none}
+html.theme-mori .kv.fourcolor-cell small{color:#2a7a5b;font-weight:800;letter-spacing:.12em}
+html.theme-mori .kv.diamond-solid{background:rgba(220,234,253,.9)}
+html.theme-mori .kv.diamond-solid .emotion-btn{background:transparent;border-color:rgba(63,110,168,.3);color:#2f5f96;box-shadow:none}
+html.theme-mori .kv.diamond-solid small{color:#2f5f96}
+html.theme-mori .emotion-btn.has.diamond-btn{
+  background:linear-gradient(115deg,#ffffff,#d8ecff,#b9d3f7,#e0d6f7,#ffffff,#cdeaf7);
+  background-size:230% 100%;border-color:rgba(127,181,232,.4);color:#2f5f96;font-weight:900;
+  box-shadow:0 6px 16px -10px rgba(90,150,215,.95);animation:diamondShine 2.2s linear infinite;
+}
+html.theme-mori .emotion-btn.lingyun-btn.has.fourcolor-btn{
+  background:linear-gradient(110deg,#f7b8c8,#a9d3f7,#b9e6c4,#f7dca6,#f7b8c8);background-size:260% 100%;
+  border-color:rgba(47,111,82,.3);color:#2a7a5b;font-weight:900;
+  box-shadow:0 6px 16px -10px rgba(150,180,130,.9);animation:fourShine 2.6s linear infinite;
+}
+html.theme-mori .result.theme-black{
+  background:linear-gradient(140deg,#2f7ad6 0%,#1a4d92 24%,#4f9ae8 46%,#1d5399 72%,#143f78 100%);
+  border-color:rgba(150,200,255,.4);border-left:0;
+  box-shadow:0 24px 52px -28px rgba(16,54,110,.85),inset 0 1px 0 rgba(214,238,255,.3);
+}
+/* 卡片是毛玻璃 + 大面积渐变：不再做背景位移动画，避免安卓 WebView 整块重绘闪烁 */
+html.theme-mori .result.theme-black:before{opacity:.5}
+html.theme-mori .result.theme-black .rname,html.theme-mori .result.theme-black .server-line{color:#eef6ff}
+html.theme-mori .result.theme-black .rprice{color:#ffd0dc}
+html.theme-mori .result.theme-black .tag{background:rgba(255,255,255,.9);color:#123f78;border:1px solid rgba(255,255,255,.7)}
+html.theme-mori .result.theme-black .tag.hit{background:rgba(255,255,255,.95);color:#a8203f;border-color:rgba(200,80,120,.35)}
+html.theme-mori .result.theme-black .tag.opt{background:rgba(232,250,242,.95);color:#1c6b4d;border-color:rgba(60,160,120,.35)}
+html.theme-mori .result.theme-black .kv:not(.high-power):not(.pink-fashion):not(.black-gold):not(.red-flash):not(.diamond-cell):not(.fourcolor-cell){background:rgba(9,38,76,.55);border:1px solid rgba(190,225,255,.35)}
+html.theme-mori .result.theme-black .kv:not(.high-power):not(.pink-fashion):not(.black-gold):not(.red-flash):not(.diamond-cell):not(.fourcolor-cell) b{color:#f2f8ff}
+html.theme-mori .result.theme-black .kv:not(.high-power):not(.pink-fashion):not(.black-gold):not(.red-flash):not(.diamond-cell):not(.fourcolor-cell) small{color:#cfe4ff}
+html.theme-mori .result.theme-black .rfoot{border-top-color:rgba(255,255,255,.4);color:#e8f2ff}
+html.theme-mori .result.theme-black .fav-btn.on{background:rgba(240,160,176,.18);color:#f6c2ce;border-color:rgba(240,160,176,.3)}
+html.theme-mori .result.theme-black .emotion-btn{background:rgba(20,32,26,.7);border-color:rgba(214,190,120,.3);color:#ecd9a6}
+html.theme-mori .result.theme-black .emotion-btn.has{background:rgba(214,190,120,.16);border-color:#d6be78;color:#f2e4c0}
+html.theme-mori .result.theme-black .emotion-tag{background:rgba(214,190,120,.16);color:#f2e4c0;border-color:rgba(214,190,120,.3)}
+html.theme-mori .result.theme-black .server-line.is-regress{color:#f0a0b0}
+html.theme-mori .result.theme-black .regress-tag{background:#c4556f}
+html.theme-mori .result.theme-black .jade-num .jade-red{color:#f0a0b0}
+html.theme-mori .result.theme-black .jade-num .jade-green{color:#7fd4ab}
+html.theme-mori .result.theme-black .btn.detail-btn{background:rgba(214,190,120,.14);color:#ecd9a6;border-color:rgba(214,190,120,.35)}
+html.theme-mori .result.theme-pink{background:linear-gradient(135deg,#fff6fa,#ffe9f3,#ffd9ea);border-color:rgba(240,120,180,.3);border-left:0}
+html.theme-mori .result.theme-diamond{background:linear-gradient(135deg,#ffffff,#eef7ff,#dcecfb,#f2faff);border-color:rgba(127,181,232,.4);border-left:0}
+html.theme-mori .result.theme-rainbow{
+  background:linear-gradient(115deg,#fff2f8,#ffeed2,#e9f8ef,#e2f0ff,#f4ecff,#fff2f8);background-size:260% 100%;
+  border-color:rgba(160,130,230,.3);border-left:0;animation:cardRainbow 3s linear infinite;
+}
+html.theme-mori .result.theme-alt{background:#f4f0fd;border-color:rgba(150,120,220,.24);border-left:0}
+html.theme-mori .god-beast-tag,html.theme-mori .zhaixing-tag{animation:none}
+html.theme-mori .god-badge{animation:none}
+html.theme-mori .result.theme-black .yr-pet-badge{border-color:rgba(214,190,120,.3)}
+html.theme-mori .result.theme-black .yr-pet-badge.yr-8{background:rgba(246,217,168,.16);color:#f0dcae}
+html.theme-mori .result.theme-black .yr-pet-badge.yr-8 b{color:#f6dc9e}
+html.theme-mori .result.theme-black .yr-pet-badge.yr-5{background:rgba(180,160,230,.16);color:#ddd2f4}
+html.theme-mori .result.theme-black .yr-pet-badge.yr-5 b{color:#c9bcf0}
+html.theme-mori .result.theme-black .yr-pet-badge.yr-3{background:rgba(120,200,164,.16);color:#b9e8d4}
+html.theme-mori .result.theme-black .yr-pet-badge.yr-3 b{color:#8fdcb6}
+
+/* ============================================================
+   高定三排
+   ============================================================ */
+html.theme-mori .gd-tag{
+  display:inline-flex;align-items:center;white-space:nowrap;font-size:11px;font-weight:900;line-height:1.1;
+  border-radius:999px;padding:4px 11px;color:#fff;border:1px solid rgba(255,255,255,.6);
+  background-size:230% 100%;animation:gdShine 2.4s linear infinite;
+}
+html.theme-mori .gd-tag.gd-ice{background-image:linear-gradient(110deg,#e0f7ff,#7fe3ff,#2ea8ff,#a5f3fc,#c7d2fe,#2ea8ff)}
+html.theme-mori .gd-tag.gd-gold{background-image:linear-gradient(110deg,#fffbe6,#ffe066,#ffb300,#fff2a8,#ff9d00,#ffe066);color:#5a3600}
+html.theme-mori .gd-tag.gd-red{background-image:linear-gradient(110deg,#ffe4e6,#ff6b81,#ff1744,#ff9a8b,#c2185b,#ff1744)}
+html.theme-mori .item.gd-item{position:relative;font-weight:800;border-width:1.5px;background-size:230% 100%;animation:gdShine 2.8s linear infinite}
+html.theme-mori .item.gd-item small{font-weight:700;opacity:.9}
+html.theme-mori .item.gd-item.gd-ice{background-image:linear-gradient(115deg,#f0fbff,#c7eeff,#8fdcff,#e0f2fe,#a5f3fc,#f0fbff);border-color:#38bdf8;color:#075985}
+html.theme-mori .item.gd-item.gd-gold{background-image:linear-gradient(115deg,#fffdf0,#ffe680,#ffc233,#fff3b0,#ff9d00,#ffe680);border-color:#f59e0b;color:#7c3f00}
+html.theme-mori .item.gd-item.gd-red{background-image:linear-gradient(115deg,#fff0f1,#ff8090,#ff1744,#ffb3ad,#d81b60,#ff1744);border-color:#e11d48;color:#fff}
+html.theme-mori .item.gd-item.sel{outline:3px solid var(--m-green);outline-offset:-3px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.7)}
+html.theme-mori .item.gd-item.sel:after{content:"✓";position:absolute;top:2px;right:6px;font-size:11px;font-weight:900;color:var(--m-green)}
+html.theme-mori #cat-list.gd-mode{display:flex;flex-direction:column;gap:9px}
+html.theme-mori .gd-row{border-radius:20px;padding:10px 11px 11px;border:1px solid var(--m-line-soft);background:rgba(255,255,255,.75);overflow:hidden}
+html.theme-mori .gd-row.gd-ice{border-color:#8fd3f4;background:linear-gradient(115deg,#f2fbff,#e2f4fe)}
+html.theme-mori .gd-row.gd-gold{border-color:#f3d28a;background:linear-gradient(115deg,#fffdf5,#fdf6e6)}
+html.theme-mori .gd-row.gd-red{border-color:#f6b6c0;background:linear-gradient(115deg,#fff7f8,#ffecef)}
+html.theme-mori .gd-head{display:flex;align-items:center;gap:7px;margin-bottom:8px;min-height:18px}
+html.theme-mori .gd-name{font-size:13px;font-weight:900;letter-spacing:.04em}
+html.theme-mori .gd-row.gd-ice .gd-name{color:#0369a1}
+html.theme-mori .gd-row.gd-gold .gd-name{color:#92400e}
+html.theme-mori .gd-row.gd-red .gd-name{color:#be123c}
+html.theme-mori .gd-legacy{font-size:10px;font-weight:700;color:var(--m-ink3);background:rgba(255,255,255,.8);border:1px solid var(--m-line-soft);border-radius:999px;padding:1px 8px}
+html.theme-mori .gd-line{display:flex;align-items:center;gap:6px}
+html.theme-mori .gd-line+.gd-line{margin-top:7px}
+html.theme-mori .gd-line-label{flex:0 0 28px;font-size:10px;font-weight:800;letter-spacing:.06em;opacity:.9}
+html.theme-mori .gd-row.gd-ice .gd-line-label{color:#0369a1}
+html.theme-mori .gd-row.gd-gold .gd-line-label{color:#92400e}
+html.theme-mori .gd-row.gd-red .gd-line-label{color:#be123c}
+html.theme-mori .gd-eq{flex:1;min-width:0;display:flex;gap:6px}
+html.theme-mori .gd-eq-btn{
+  flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;padding:9px 3px;
+  border-radius:14px;border:1px solid var(--m-line-soft);background:rgba(255,255,255,.9);color:var(--m-ink2);
+  font-size:11px;font-weight:700;cursor:pointer;line-height:1.2;font-family:inherit;
+}
+html.theme-mori .gd-eq-btn:active{transform:scale(.985)}
+html.theme-mori .gd-eq-name{white-space:nowrap}
+html.theme-mori .gd-chk{
+  width:12px;height:12px;flex:0 0 auto;border-radius:4px;border:1.6px solid #a9c3b6;background:#fff;
+  display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:900;line-height:1;color:transparent;
+}
+html.theme-mori .gd-eq-btn.sel .gd-chk{border-color:currentColor;color:currentColor}
+html.theme-mori .gd-eq-btn.sel .gd-chk:after{content:"✓"}
+html.theme-mori .gd-eq-btn small{font-size:8.5px;font-weight:700;color:var(--m-ink3);flex:0 0 auto}
+html.theme-mori .gd-eq-btn.sel small{color:inherit;opacity:.85}
+html.theme-mori .gd-row.gd-ice .gd-eq-btn.sel{background:linear-gradient(115deg,#e0f7ff,#7fe3ff,#38bdf8);border-color:#0284c7;color:#053b5c}
+html.theme-mori .gd-row.gd-gold .gd-eq-btn.sel{background:linear-gradient(115deg,#fff7d6,#ffe066,#f59e0b);border-color:#d97706;color:#5a3600}
+html.theme-mori .gd-row.gd-red .gd-eq-btn.sel{background:linear-gradient(115deg,#ffe4e6,#ff8090,#e11d48);border-color:#be123c;color:#fff}
+html.theme-mori .gd-row.gd-red .gd-eq-btn.sel .gd-chk{background:#fff;border-color:#be123c;color:#be123c}
+
+/* ============================================================
+   屏蔽特效降级（仅 body.no-fx 下生效，避免误伤炫彩卡配色）
+   ============================================================ */
+html.theme-mori body.no-fx *{animation:none !important;text-shadow:none !important}
+html.theme-mori body.no-fx .result,
+html.theme-mori body.no-fx .result.theme-black,
+html.theme-mori body.no-fx .result.theme-pink,
+html.theme-mori body.no-fx .result.theme-diamond,
+html.theme-mori body.no-fx .result.theme-rainbow,
+html.theme-mori body.no-fx .result.theme-alt{background:rgba(255,255,255,.92);border:1px solid var(--m-line-soft);border-left:0;box-shadow:var(--m-shadow)}
+html.theme-mori body.no-fx .result .rname,
+html.theme-mori body.no-fx .result .server-line,
+html.theme-mori body.no-fx .result .rprice,
+html.theme-mori body.no-fx .result .tag,
+html.theme-mori body.no-fx .result .kv b,
+html.theme-mori body.no-fx .result .kv small,
+html.theme-mori body.no-fx .result .rfoot,
+html.theme-mori body.no-fx .result .emotion-btn,
+html.theme-mori body.no-fx .result .emotion-tag{color:var(--m-ink);text-shadow:none}
+html.theme-mori body.no-fx .result .rprice{color:var(--m-rose-deep)}
+html.theme-mori body.no-fx .result .tag,
+html.theme-mori body.no-fx .result .tag.hit,
+html.theme-mori body.no-fx .result .tag.opt{background:rgba(255,255,255,.9);color:var(--m-ink2);border:1px solid var(--m-line-soft)}
+html.theme-mori body.no-fx .result .tag.hit{background:rgba(255,255,255,.95);color:var(--m-rose-deep);border-color:rgba(196,85,111,.22)}
+html.theme-mori body.no-fx .result .tag.opt{background:rgba(226,241,232,.9);color:#2a7a5b;border-color:rgba(47,111,82,.18)}
+html.theme-mori body.no-fx .result .kv{background:rgba(255,255,255,.9);border:1px solid var(--m-line-soft);box-shadow:none}
+html.theme-mori body.no-fx .result .kv b{color:var(--m-ink)}
+html.theme-mori body.no-fx .result .kv small{color:var(--m-ink3)}
+html.theme-mori body.no-fx .result .rfoot{border-top:1px solid var(--m-line-soft)}
+html.theme-mori body.no-fx .result .fav-btn.on{background:rgba(246,221,228,.75);color:var(--m-rose-deep);border-color:rgba(196,85,111,.25)}
+html.theme-mori body.no-fx .result .emotion-btn{background:rgba(226,241,232,.85);color:var(--m-green2);border-color:var(--m-line);box-shadow:none}
+html.theme-mori body.no-fx .result .emotion-btn.has{background:rgba(246,217,168,.45);border-color:rgba(214,160,60,.3);color:#8a5a10}
+html.theme-mori body.no-fx .result .emotion-list .emotion-tag{background:rgba(246,217,168,.42);color:#8a5a10;border:1px solid rgba(214,160,60,.26)}
+html.theme-mori body.no-fx .result .btn.detail-btn{background:rgba(255,255,255,.85);color:var(--m-green);border-color:var(--m-line)}
+html.theme-mori body.no-fx .zhaixing-tag{background:rgba(246,221,228,.78);color:var(--m-rose-deep);border:1px solid rgba(196,85,111,.24);box-shadow:none}
+html.theme-mori .god-beast-tag{background:rgba(233,227,247,.72);color:#5b4496;border:1px solid rgba(139,111,196,.26);box-shadow:none}
+html.theme-mori .god-badge{background:rgba(246,217,168,.5);border:1px solid rgba(214,160,60,.4);color:#8a5a10;box-shadow:none}
+html.theme-mori .god-badge b{color:#b45309}
+html.theme-mori .bargain-tag{background:rgba(255,240,214,.9);border:1px solid rgba(232,160,92,.5);box-shadow:none;transform:none}
+html.theme-mori .hp-badge,
+html.theme-mori .pf-badge,
+html.theme-mori .diamond-badge{background:rgba(47,111,82,.14);color:var(--m-green2);box-shadow:none}
+html.theme-mori body.no-fx .kv.high-power,
+html.theme-mori body.no-fx .kv.pink-fashion,
+html.theme-mori body.no-fx .kv.black-gold,
+html.theme-mori body.no-fx .kv.red-flash,
+html.theme-mori body.no-fx .kv.diamond-cell,
+html.theme-mori body.no-fx .kv.fourcolor-cell,
+html.theme-mori body.no-fx .kv.diamond-solid{background:rgba(255,255,255,.9);border:1px solid var(--m-line-soft);box-shadow:none}
+html.theme-mori body.no-fx .kv.high-power b,
+html.theme-mori body.no-fx .kv.pink-fashion b,
+html.theme-mori body.no-fx .kv.black-gold b,
+html.theme-mori body.no-fx .kv.red-flash b,
+html.theme-mori body.no-fx .kv.diamond-cell b,
+html.theme-mori body.no-fx .kv.fourcolor-cell b{color:var(--m-ink)}
+html.theme-mori body.no-fx .kv.high-power small,
+html.theme-mori body.no-fx .kv.pink-fashion small,
+html.theme-mori body.no-fx .kv.black-gold small,
+html.theme-mori body.no-fx .kv.red-flash small,
+html.theme-mori body.no-fx .kv.diamond-cell small,
+html.theme-mori body.no-fx .kv.fourcolor-cell small{color:var(--m-ink3)}
+html.theme-mori body.no-fx .kv.black-gold b{color:#8a5a10}
+html.theme-mori .yr-pet-badge,
+html.theme-mori .yr-pet-badge.yr-8,
+html.theme-mori .yr-pet-badge.yr-5,
+html.theme-mori .yr-pet-badge.yr-3{background:rgba(255,255,255,.82);border:1px solid var(--m-line-soft);color:var(--m-ink2)}
+html.theme-mori .yr-pet-badge b,
+html.theme-mori .yr-pet-badge.yr-8 b,
+html.theme-mori .yr-pet-badge.yr-5 b,
+html.theme-mori .yr-pet-badge.yr-3 b{color:var(--m-ink)}
+html.theme-mori body.no-fx .tag.tag-orange-fx,
+html.theme-mori body.no-fx .tag.tag-red-fx,
+html.theme-mori body.no-fx .tag.tag-public-fx,
+html.theme-mori body.no-fx .tag.tag-buy-fx{background:rgba(255,255,255,.85);color:var(--m-ink2);border:1px solid var(--m-line-soft);box-shadow:none;animation:none;text-shadow:none}
+html.theme-mori body.no-fx .gd-row{box-shadow:none;background:rgba(255,255,255,.75)}
+
+/* ===== PC 宽屏 ===== */
+@media (min-width:880px){
+  html.theme-mori body{padding-bottom:28px}
+  html.theme-mori main{max-width:1340px;padding:16px 20px 26px}
+  html.theme-mori .card{padding:20px 18px}
+  html.theme-mori .rgrid{grid-template-columns:repeat(3,1fr)}
+  html.theme-mori nav{
+    left:50%;right:auto;bottom:16px;width:480px;height:64px;transform:translateX(-50%);border-radius:26px;
+  }
+}
+/* ===========================================================
+   森屿主题 · 版式层细化（配合 style-layout.css 的新排版）
+   =========================================================== */
+html.theme-mori .blk{border-top-color:rgba(120,150,132,.18)}
+html.theme-mori .blk-ic{background:linear-gradient(140deg,#8fd6b4,#5cb894);color:#123024;box-shadow:0 4px 10px rgba(92,184,148,.32)}
+html.theme-mori .blk-hd{letter-spacing:.02em}
+html.theme-mori .blk-tip{color:#7a9a8c}
+html.theme-mori .f-cell-lb{color:#7a9a8c;font-weight:600}
+html.theme-mori .f-range-lb{color:#5f8474;font-weight:600}
+html.theme-mori .f-ips input{background:rgba(255,255,255,.72);border-color:rgba(120,150,132,.28)}
+html.theme-mori .f-ips input:focus{background:#fff;border-color:#5cb894;box-shadow:0 0 0 3px rgba(92,184,148,.18)}
+html.theme-mori .f-check{background:rgba(255,255,255,.6);box-shadow:0 4px 14px rgba(58,94,74,.07)}
+html.theme-mori .f-note-hl{color:#3f8f6c}
+html.theme-mori .f-apply{background:linear-gradient(120deg,#4fae87,#6fc7a1);box-shadow:0 10px 22px rgba(79,174,135,.28)}
+/* ===========================================================
+   森屿主题 · 复选框与新版式细节
+   =========================================================== */
+html.theme-mori .f-check input[type=checkbox]{border-color:rgba(120,150,132,.55);background:#fff;border-radius:7px;box-shadow:0 1px 3px rgba(58,94,74,.12)}
+html.theme-mori .f-check input[type=checkbox]:checked{background:linear-gradient(140deg,#5cb894,#3f8f6c);border-color:transparent;box-shadow:0 3px 8px rgba(92,184,148,.35)}
+html.theme-mori .f-ips input{font-size:14px;padding:11px 6px;border-radius:12px}
+html.theme-mori .f-ips input::placeholder{font-size:13px;letter-spacing:.02em}
+html.theme-mori .f-range-lb{font-size:12px}
+html.theme-mori .f-cell select{font-size:13px;padding:11px 8px;border-radius:12px}
+html.theme-mori .f-cell .btn{font-size:13px;padding:11px 4px}
+
+/* ============================================================
+   文字光晕收敛：炫彩保留底色与质感，但数值不再被泛光糊住
+   ============================================================ */
+html.theme-mori *,
+html.theme-mori *::before,
+html.theme-mori *::after{text-shadow:none !important}
+html.theme-mori .result .kv b,
+html.theme-mori .result .kv small,
+html.theme-mori .result .rprice,
+html.theme-mori .result .rname,
+html.theme-mori .result .server-line{text-shadow:none}
+html.theme-mori .result .kv.high-power b{text-shadow:0 1px 2px rgba(96,40,0,.38)}
+html.theme-mori .result .kv.red-flash b{text-shadow:0 1px 2px rgba(92,0,24,.38)}
+html.theme-mori .result .kv.pink-fashion b{text-shadow:0 1px 2px rgba(88,0,60,.36)}
+html.theme-mori .result .kv.black-gold b{text-shadow:0 1px 2px rgba(0,24,56,.5)}
+html.theme-mori .result .kv.diamond-cell b,
+html.theme-mori .result .kv.fourcolor-cell b{text-shadow:0 1px 2px rgba(0,32,64,.4)}
+html.theme-mori .result .kv.high-power small,
+html.theme-mori .result .kv.red-flash small,
+html.theme-mori .result .kv.pink-fashion small,
+html.theme-mori .result .kv.black-gold small,
+html.theme-mori .result .kv.diamond-cell small,
+html.theme-mori .result .kv.fourcolor-cell small{text-shadow:none}
+/* ===========================================================
+   结果卡紧凑化：编号功能卡一行压一档，整卡不再过长
+   =========================================================== */
+html.theme-mori .rgrid{gap:7px;margin-top:10px}
+html.theme-mori .kv{padding:27px 9px 8px;gap:2px;border-radius:16px}
+html.theme-mori .kv:before{width:20px;height:20px;top:6px;left:8px;border-radius:8px;font-size:10px}
+html.theme-mori .kv:after{top:8px;right:9px;font-size:10px;letter-spacing:.1em}
+html.theme-mori .kv b{font-size:15px;line-height:1.15}
+html.theme-mori .kv small{font-size:9px;letter-spacing:.12em;line-height:1.3}
+html.theme-mori .kv.high-power b{font-size:15px}
+html.theme-mori .kv .emotion-btn{padding:5px 8px;font-size:11px}
+html.theme-mori .info-box{padding:7px 5px;gap:4px}
+html.theme-mori .info-chip{padding:6px 0}
+html.theme-mori .result{padding:15px 13px 12px;margin-bottom:12px}
+
+/* ===========================================================
+   指标区三列：8 个功能格排 3 行，三个年份徽标并进来当第 4 行
+   =========================================================== */
+html.theme-mori .rgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+html.theme-mori .rgrid .yr-pet-row{display:contents}
+html.theme-mori .rgrid .kv:nth-child(8){grid-column:span 2}
+html.theme-mori .rgrid .yr-pet-badge{
+  display:flex;align-items:center;justify-content:center;gap:2px;
+  padding:7px 4px;font-size:10px;border-radius:14px;white-space:nowrap;
+}
+html.theme-mori .rgrid .yr-pet-badge b{font-size:12px;font-weight:900}
+html.theme-mori .kv b{font-size:14px}
+html.theme-mori .kv small{font-size:8.5px}
+html.theme-mori .kv .emotion-btn{padding:6px 4px;font-size:11px}
+/* ===========================================================
+   18w 粉色炫彩（主题内覆盖）：战力 18w 以上的账号，
+   八万年 / 五万年 / 三万年三个徽标走粉色流光
+   =========================================================== */
+html.theme-mori .result .yr-pet-row.hp .yr-pet-badge{
+  background:linear-gradient(110deg,#ffd9e1,#f4879c,#cf4f6d,#f7a7b8,#f4879c,#ffd9e1);
+  background-size:240% 100%;color:#fff;font-weight:900;
+  border:1px solid rgba(207,79,109,.45);
+  box-shadow:0 3px 10px -7px rgba(207,79,109,.55);
+  animation:rfShine 2.2s linear infinite;
+}
+html.theme-mori .result .yr-pet-row.hp .yr-pet-badge b{color:#fff}
+html.theme-mori body.no-fx .result .yr-pet-row.hp .yr-pet-badge{
+  background:#fff1f2;color:#be123c;border:1px solid #fecdd3;box-shadow:none;animation:none;
+}
+/* ===========================================================
+   去掉功能卡右上角的编号（01-08）：
+   顶部只留符号块与角标，不再挤成一排
+   =========================================================== */
+html.theme-mori .kv:after{content:none}
+html.theme-mori .kv{padding-top:24px}
+html.theme-mori .hp-badge,
+html.theme-mori .pf-badge,
+html.theme-mori .diamond-badge{top:6px;right:9px;bottom:auto}
+
+/* ===== v17.9 结果卡头：区服名单独占一行，价格与徽标另起一行，不再互相挤压 ===== */
+html.theme-mori .rtop{flex-wrap:wrap;row-gap:6px}
+html.theme-mori .rname{flex:1 1 auto;min-width:0;word-break:normal;overflow-wrap:break-word}
+html.theme-mori .price-box{flex:0 0 auto;margin-left:auto}
+
+/* ===== v17.9 卡片头：区服号与渠道同一行（左），价格与徽标齐平并排（右） ===== */
+html.theme-mori .server-line{display:block;line-height:1.3}
+html.theme-mori .server-line .sp-no{display:inline;font-size:15.5px;font-weight:700;color:var(--m-ink)}
+html.theme-mori .server-line .sp-ch{display:inline;font-size:12px;font-weight:600;color:var(--m-ink2);margin-left:2px}
+html.theme-mori .server-line .sp-first{display:inline;margin:0 2px;font-size:11.5px;color:var(--m-ink2)}
+html.theme-mori .server-line .sp-ch .sp-sep{margin:0 2px;font-size:11.5px;color:var(--m-ink2)}
+html.theme-mori .server-line .regress-tag{vertical-align:middle}
+/* 深色炫彩卡上区服号 / 渠道换成浅色，避免深色字压在蓝底上 */
+html.theme-mori .result.theme-black .server-line .sp-no{color:#eef6ff}
+html.theme-mori .result.theme-black .server-line .sp-ch,
+html.theme-mori .result.theme-black .server-line .sp-first,
+html.theme-mori .result.theme-black .server-line .sp-ch .sp-sep{color:#d3e4fa}
+/* 收窄价格行，给左侧区服渠道腾出宽度，保证两者齐平并排、不换行 */
+html.theme-mori .rtop{gap:8px}
+html.theme-mori .price-line{gap:4px}
+html.theme-mori .price-box{gap:3px}
+html.theme-mori .rprice{font-size:24px}
+html.theme-mori .god-badge{padding:2px 8px;font-size:11.5px}
+html.theme-mori .god-badge b{font-size:14px}
+html.theme-mori .elem-badge{width:19px;height:19px;font-size:10px}
+
+
+/* ===== v17.9 炫光：神兽徽标金色流光 + 炫彩卡标签外发光（光晕只在卡外圈，不压文字） ===== */
+html.theme-mori .god-badge{
+  position:relative;overflow:hidden;
+  background:linear-gradient(110deg,#fff2d6,#ffcf7a,#f3a93f,#ffe6b8,#ffcf7a);
+  background-size:230% 100%;
+  color:#7a4a08;border:1px solid rgba(214,160,60,.55);
+  box-shadow:0 0 13px -2px rgba(255,186,80,.75),0 3px 10px -7px rgba(214,160,60,.6);
+  animation:godShine 2.4s linear infinite;
+}
+html.theme-mori .god-badge b{color:#7a4a08}
+html.theme-mori body.no-fx .god-badge{background:rgba(246,217,168,.5);border-color:rgba(214,160,60,.4);color:#8a5a10;box-shadow:none}
+html.theme-mori body.no-fx .god-badge b{color:#b45309}
+html.theme-mori .result.theme-black .tag:not(.tag-orange-fx):not(.tag-red-fx):not(.tag-public-fx):not(.tag-buy-fx){box-shadow:0 0 16px -1px rgba(175,222,255,.9)}
+html.theme-mori .result.theme-black .god-beast-tag{box-shadow:0 0 16px -1px rgba(208,186,255,.85)}
+html.theme-mori .result.theme-black .zhaixing-tag{box-shadow:0 0 18px -1px rgba(255,160,200,.9)}
+html.theme-mori .result.theme-black .bargain-tag{box-shadow:0 0 16px -1px rgba(255,176,92,.95)}
+html.theme-mori .result.theme-pink .tag:not(.tag-orange-fx):not(.tag-red-fx):not(.tag-public-fx):not(.tag-buy-fx){box-shadow:0 0 16px -1px rgba(255,175,210,.85)}
+html.theme-mori .result.theme-pink .god-beast-tag{box-shadow:0 0 16px -1px rgba(255,185,220,.8)}
+/* ===== v17.9 UI 修：区服弹窗不再顶边 + 卡片头齐平 ===== */
+/* 顶部几行（渠道 / 合区 / 搜索框 / 全选清空）原先左右内边距是 0，内容直接顶到弹窗边缘，
+   而下方列表却有 17px 内边距，上下对不齐；这里统一补成 17px，与 modal-body / modal-h 对齐。 */
+html.theme-mori .zone-channel{padding:13px 17px 4px}
+html.theme-mori .zone-search{padding:9px 17px 0}
+html.theme-mori .zone-quick{padding:11px 17px;border-bottom:1px solid var(--m-line-soft)}
+html.theme-mori .zone-quick .btn{flex:0 0 auto}
+html.theme-mori .zone-quick span{margin-left:auto;min-width:0;flex:0 1 auto}
+html.theme-mori .zone-search input{box-sizing:border-box}
+
+/* .rtop 原为 align-items:flex-start，区服行被压在顶部，
+   与右侧「元素徽标 + 神兽徽标 + 价格」横带上下错开；改为垂直居中，两边同一行对齐。 */
+html.theme-mori .rtop{align-items:center}
+html.theme-mori .rname{min-width:0}
+/* ===== v17.9：回归服标记移到可还价左侧，固定一行不被挤 ===== */
+html.theme-mori .price-box>.price-bottom{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:1px;flex-wrap:nowrap;min-width:0}
+html.theme-mori .price-box>.price-bottom>.bargain-tag{align-self:center;margin-top:0;flex:0 0 auto;white-space:nowrap}
+html.theme-mori .price-box>.price-bottom>.regress-tag{align-self:center;margin-left:0;flex:0 0 auto;white-space:nowrap}
+/* ===== v17.9：× 清空按钮内收，不再压输入框描边 ===== */
+html.theme-mori .cat-search-clear{right:25px !important;top:0 !important;bottom:0 !important;height:auto !important;transform:none !important;padding-top:9.5px !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;text-align:center !important}
+html.theme-mori .cat-search-wrap input{padding-right:44px}
+/* ===== v17.9：把被主题关掉的三个特效找回来 =====
+   森屿 / 樱花 两套主题原先把「神兽名」和「摘星者」标签的动画置为 none，
+   又把「可还价」压成纯色：所以一换主题就看不到流光、也看不到可还价的跳动。
+   这里按经典 / 数据台的做法恢复，光晕只留在卡片外圈，不压文字。 */
+html.theme-mori .god-beast-tag{
+  position:relative;overflow:hidden;
+  background:linear-gradient(110deg,#3c2b55,#6d4d97,#b189e2,#f2e9ff,#b189e2);
+  background-size:230% 100%;
+  color:#f6efff;
+  border:1px solid rgba(177,137,226,.5);
+  box-shadow:0 0 12px -2px rgba(170,120,220,.6);
+  animation:gbShine 2.6s linear infinite;
+}
+html.theme-mori .zhaixing-tag{
+  position:relative;overflow:hidden;
+  background:linear-gradient(110deg,#ffe6ec,#ffb0c4,#e0607f,#ffc6d4,#ffe6ec);
+  background-size:220% 100%;
+  color:#7a0a2c;
+  border:1px solid rgba(196,85,111,.45);
+  box-shadow:0 0 12px -2px rgba(224,96,127,.6);
+  animation:zxShine 2.2s linear infinite;
+}
+html.theme-mori .bargain-tag{
+  background:repeating-linear-gradient(135deg,#ffe9c2 0 6px,#ffd9a4 6px 12px);
+  color:#b4533f;
+  border:2px solid #e53935;
+  box-shadow:2px 2px 0 #ff8f00,0 6px 14px -8px rgba(200,120,50,.85);
+  transform:rotate(-4deg);
+  animation:tagPop 1.8s ease-in-out infinite alternate;
+}
+html.theme-mori body.no-fx .god-beast-tag{background:rgba(233,227,247,.72);color:#5b4496;border:1px solid rgba(139,111,196,.26);box-shadow:none;animation:none}
+html.theme-mori body.no-fx .zhaixing-tag{background:rgba(246,221,228,.78);color:var(--m-rose-deep);border:1px solid rgba(196,85,111,.24);box-shadow:none;animation:none}
+html.theme-mori body.no-fx .bargain-tag{background:rgba(255,240,214,.9);border:1px solid rgba(232,160,92,.5);box-shadow:none;transform:none;animation:none}

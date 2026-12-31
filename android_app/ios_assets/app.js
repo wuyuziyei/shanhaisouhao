@@ -4,7 +4,7 @@ const DEFAULT_CFG = {
   token: "",
   appid: "101478665",
   acct_type: "qc",
-  workers: 32, pages: 0, show_abnormal: false, show_sn: false, custom_kw: false, noFx: false, matchMode: "all",
+  workers: 32, pages: 0, show_abnormal: false, show_sn: false, custom_kw: false, noFx: false, matchMode: "all", theme: "mori",
   qq_offset: 500, wx_offset: 100, discount_div: 4500, priceMinDefault: 101,
   splashMode: "never", attrConds: [],
   fastMode: true,
@@ -63,6 +63,19 @@ function updateFilterStatus(prefix, shown) {
   const base = prefix ? prefix + " · " : "";
   setStatus(`${base}关键词搜到 ${kw} 个` + (dropped > 0 ? ` · 过滤掉 ${dropped} 个` : ""), n);
 }
+let resultsCleared = false;
+/* v17.9：是否已经搜过一次——空结果提示要区分「还没搜过」和「搜过了但没搜到」 */
+let searchedOnce = false;
+/* v17.9：上次搜完是 0 条（条件已恢复、但还没重新搜） */
+let restoredEmpty = false;
+function refreshSbCount() {
+  const el = $("sb-count"); if (!el) return;
+  const n = SHENBING_FIELDS.filter(([k]) =>
+    ($("sb_"+k+"_min") && String($("sb_"+k+"_min").value||"").trim() !== "") ||
+    ($("sb_"+k+"_max") && String($("sb_"+k+"_max").value||"").trim() !== "")).length;
+  el.textContent = n ? ` · ${n}项` : "";
+  el.style.display = n ? "" : "none";
+}
 function setQQLoginStatus(msg) { const el = $("qq-login-status"); if (el) el.textContent = msg; }
 function isLoggedIn() { return !!(cfg && cfg.openid && cfg.token); }
 function refreshQQLoginStatus() {
@@ -70,6 +83,79 @@ function refreshQQLoginStatus() {
   if (isLoggedIn()) setQQLoginStatus("已登录（登录态仅保存在本机，不会显示）");
   else setQQLoginStatus("尚未登录，请点上方按钮登录自己的账号");
 }
+/* v18.1：登录态独立文件（getFilesDir()/login_state.json），覆盖安装后免重新扫码 */
+function saveLoginStateFile() {
+  if (!window.AndroidLogin || !window.AndroidLogin.saveLoginState) return;
+  try {
+    window.AndroidLogin.saveLoginState(JSON.stringify({
+      openid:cfg.openid||"", token:cfg.token||"", appid:cfg.appid||"101478665", acct_type:cfg.acct_type||"qc"
+    }));
+  } catch(e) {}
+}
+function clearLoginStateFile() {
+  try { if (window.AndroidLogin && window.AndroidLogin.clearLoginState) window.AndroidLogin.clearLoginState(); } catch(e) {}
+}
+function restoreLoginStateFromFile() {
+  if (!window.AndroidLogin || !window.AndroidLogin.readLoginState) return false;
+  let raw = "";
+  try { raw = window.AndroidLogin.readLoginState() || ""; } catch(e) { return false; }
+  if (!raw) return false;
+  try {
+    const d = JSON.parse(raw);
+    if (d && d.openid && d.token && d.openid !== LEGACY_OPENID && d.token !== LEGACY_TOKEN) {
+      const changed = (cfg.openid !== d.openid || cfg.token !== d.token);
+      cfg.openid = d.openid; cfg.token = d.token;
+      if (d.appid) cfg.appid = d.appid;
+      if (d.acct_type) cfg.acct_type = d.acct_type;
+      if (changed) { try { localStorage.setItem("wxs_cfg", JSON.stringify(cfg)); } catch(e) {} }
+      return true;
+    }
+  } catch(e) {}
+  return false;
+}
+/* v16.16：每次启动轻量探测登录态，失效时提示重新登录（网络异常不误判失效） */
+let loginCheckBusy = false;
+let loginCheckResult = "unchecked"; // unchecked / valid / invalid / unknown
+function showLoginInvalidPrompt(reason) {
+  cfg.openid = ""; cfg.token = "";
+  clearLoginStateFile(); // 同步清除独立文件，避免下次启动又恢复失效登录态
+  try { localStorage.setItem("wxs_cfg", JSON.stringify(cfg)); } catch(e) {}
+  loginCheckResult = "invalid";
+  refreshQQLoginStatus();
+  setQQLoginStatus("登录态已失效，请点上方按钮重新扫码登录");
+  const body = $("login-tip-body");
+  if (body) body.textContent = (reason || "检测发现本机登录态无效或已过期") + "，请重新扫码登录自己的账号。";
+  const nm = $("notice-mask"); if (nm) nm.classList.remove("show");
+  const m = $("login-tip-mask"); if (m) m.classList.add("show");
+}
+async function checkLoginValidOnStartup() {
+  if (loginCheckBusy || controlGateOn) return;
+  loginCheckBusy = true;
+  try {
+    if (!isLoggedIn()) { showLoginInvalidPrompt("本机没有登录态"); return; }
+    try {
+      await api("QueryRoleSummary", {gameID:GAMEID, pageSize:1, sSort:"sort_rank=desc"}, 12000);
+      loginCheckResult = "valid";
+      refreshQQLoginStatus();
+    } catch(e) {
+      const msg = String((e && e.message) || e || "");
+      if (/登录态无效|登录|token|授权|openid|100030|100006|401|403|请先扫码/i.test(msg)) {
+        showLoginInvalidPrompt(msg);
+      } else {
+        loginCheckResult = "unknown"; // 网络超时等不清除本地登录态
+      }
+    }
+  } finally { loginCheckBusy = false; }
+}
+if ($("login-tip-x")) $("login-tip-x").onclick = () => $("login-tip-mask").classList.remove("show");
+if ($("login-tip-later")) $("login-tip-later").onclick = () => $("login-tip-mask").classList.remove("show");
+if ($("login-tip-go")) $("login-tip-go").onclick = () => {
+  $("login-tip-mask").classList.remove("show");
+  switchPage("settings");
+  const card = $("btn-qq-login");
+  if (card) card.scrollIntoView({block:"center", behavior:"smooth"});
+  startQQLogin();
+};
 function toast(msg) {
   const t = $("toast"); t.textContent = msg; t.style.display = "block";
   clearTimeout(t._timer); t._timer = setTimeout(() => t.style.display = "none", 2200);
@@ -96,7 +182,7 @@ function copyText(text) {
   return false;
 }
 /* ---------- 云更新 ---------- */
-let CUR_VERSION = {name: "16.8", code: 168};
+let CUR_VERSION = {name: "18.6", code: 186};
 /* ---------- 远程开关：后台可禁止/允许 App 打开（全局，断网用缓存放行） ---------- */
 const CONTROL_SOURCES = [
   "https://gitee.com/wutongmeimei/shanhaisouhao/raw/master/control.json",
@@ -301,10 +387,21 @@ function renderNoticeList(box, list){
       '<div class="notice-item-body">'+esc(n.body||"").replace(/\n/g,"<br>")+'</div></div>';
   }).join("");
 }
-function openNoticeModal(markReadOnClose){
+/* v16.16：云端可配置 showEveryLaunch 与 popupTitle/popupBody，每次启动显示云端公告内容 */
+function noticeShowEveryLaunch(){ return !!(noticeData && noticeData.showEveryLaunch === true); }
+function noticePopupContent(){
+  if(noticeData && String(noticeData.popupBody||"").trim()){
+    return [{id:"popup", tag:"公告", date:noticeData.updated||"", title:noticeData.popupTitle||"公告", body:noticeData.popupBody}];
+  }
+  const list=noticeData&&Array.isArray(noticeData.notices)?noticeSorted(noticeData.notices):[];
+  return list.slice(0,1);
+}
+function openNoticeModal(markReadOnClose, showAll){
   const m=$("notice-mask"); if(!m) return;
+  if($("login-tip-mask") && $("login-tip-mask").classList.contains("show")) return; // 登录失效提示优先
   noticeMarkReadOnClose=!!markReadOnClose;
-  const list=markReadOnClose?unreadNotices():(noticeData&&noticeData.notices||[]);
+  const list=markReadOnClose?unreadNotices()
+    : (!showAll && noticeShowEveryLaunch() ? noticePopupContent() : (noticeData&&noticeData.notices||[]));
   renderNoticeList($("notice-popup-list"), list);
   m.classList.add("show");
 }
@@ -346,12 +443,23 @@ window.WXS_NOTICE=function(text){
   }
   try{ localStorage.setItem(NOTICE_CACHE_KEY, JSON.stringify(data)); }catch(e){}
   updateNoticeUI();
-  if(noticeManual){ noticeManual=false; openNoticeModal(false); }
+  const mask=$("notice-mask");
+  if(noticeManual){ noticeManual=false; openNoticeModal(false, true); }
+  else if(noticeShowEveryLaunch()){
+    if(mask && mask.classList.contains("show")) renderNoticeList($("notice-popup-list"), noticePopupContent());
+    else setTimeout(()=>openNoticeModal(false), 400);
+  }
   else if(unreadNotices().length){ setTimeout(()=>openNoticeModal(true), 400); }
 };
 window.WXS_NOTICE_FAIL=function(msg){ fetchNotice(noticeSrcIdx+1); };
 function checkNoticeOnStartup(){
-  loadNoticeCache();
+  const hasCache=loadNoticeCache();
+  if(hasCache && noticeShowEveryLaunch()){
+    setTimeout(()=>{
+      const mask=$("notice-mask");
+      if(mask && !mask.classList.contains("show")) openNoticeModal(false);
+    }, 400);
+  }
   fetchNotice(0);
 }
 let noticeOnboarded = false;
@@ -364,32 +472,35 @@ function afterOnboarding(){
     else checkNoticeOnStartup();
   }, 300);
 }
-if($("btn-view-notice")) $("btn-view-notice").onclick = () => { if(!noticeData) fetchNotice(0); openNoticeModal(false); };
+if($("btn-view-notice")) $("btn-view-notice").onclick = () => { if(!noticeData) fetchNotice(0); openNoticeModal(false, true); };
 if($("btn-refresh-notice")) $("btn-refresh-notice").onclick = () => { noticeManual=true; fetchNotice(0); };
 if($("notice-x")) $("notice-x").onclick = closeNoticeModal;
 if($("notice-ok")) $("notice-ok").onclick = closeNoticeModal;
 if($("notice-mask")) $("notice-mask").addEventListener("click", e => { if(e.target===$("notice-mask")) closeNoticeModal(); });
 
 /* ---------- 新手教程 ---------- */
-const TUTORIAL_KEY = "wxs_tutorial_seen";
+const TUTORIAL_KEY = "wxs_tutorial_seen_v18"; // v18.1 全新教程，老用户也会看到一次
 const TUTORIAL_STEPS = [
-  {emoji:"👋", title:"欢迎使用山海一点通", page:"catalog", goLabel:"去图鉴看看 →",
-   body:"这是一个帮你按条件「挑账号」的工具：在图鉴里选好想要的宠物、侍从、外观或情绪，再到搜索页一键筛出在售账号，省去一个个翻的麻烦。<br><br><b>v10 起账号数据存在本机「本地库」</b>，搜索直接查本地，结果秒出。<br><br>全程只读公开在售信息，<b>不显示角色名</b>，保护原号主隐私。"},
-  {emoji:"🧭", title:"四个页面先认识一下", page:"catalog", goLabel:"打开图鉴 →",
-   body:"底部导航共四页：<br><br><b>图鉴</b>：勾选搜号关键词（宠物 / 服装 / 武器 / 物品 / 情绪）。<br><b>搜索</b>：设筛选条件、开始搜索、看结果。<br><b>收藏</b>：存下感兴趣的账号，随时回看。<br><b>设置</b>：QQ 扫码登录、并发等参数、清空缓存/本地库、检查更新、云公告。",
-   },
-  {emoji:"☑️", title:"图鉴里点选关键词", page:"catalog", goLabel:"去图鉴选关键词 →",
-   body:"顶部分类可选：<b>宠物 / 服装 / 武器 / 物品 / 情绪</b>；宠物可按档位筛（神兽、摘星者、观山者等），服装可切子分类（背饰 / 发型 / 幻兵 / 耳饰 / 腰饰 / 服饰 / 饰品 / 首饰 / 头饰 / 胸饰 / 高定 / 神兵）；高定分类三套各占一排，每排分女装与男装两行、每行 3 件装备（发型/服饰/背饰）均可多选（冰雪高定：女装 皓雪琼枝/惊雪飞花，男装 泷冽冰皇；金蛇高定：女装 曼纱旋舞/天河印绶，男装 浮金宝缕；王庭高定：女装 萦梦王姬/绰夜梦华，男装 夜梦君王），搜索框可搜名字。<br><br>点条目即选中：<b>★ 必须有</b> 是硬性条件，<b>☆ 选有</b> 是加分项。宠物名只匹配宠物、外观名只匹配外观，不会再出现搜「刑天」却命中外观的情况。"},
-  {emoji:"🔐", title:"扫码登录自己的账号", page:"settings", goLabel:"去设置页登录 →",
-   body:"打开 <b>设置 → QQ扫码登录</b>，会弹出只显示二维码的小悬浮窗（不刷新、可拖动，可点「存图」保存到相册）。<br><br>用手机 QQ → 扫一扫 → 相册选图（或直接扫悬浮窗 / 截屏扫码）→ 确认登录，成功后自动切回应用。<br><br>登录态<b>只保存在本机</b>，不会显示也不会外传；每个人请登录自己的号。"},
-  {emoji:"🔍", title:"搜索页设筛选条件", page:"search", goLabel:"去搜索页 →",
-   body:"图鉴勾选的关键词会自动带过来，可选 <b>任一命中 / 全部命中</b>。<br><br>还能按<b>阶段、平台、区服、战力、价格、情绪数量＞、元素灵韵等级（6 槽合计 0-42）、必有一个及以上摘星侍从</b>筛选。<br><br>排序支持：命中数量、勾玉、元素灵蕴、情绪数量、时装+幻兵、价格、折后价、折价、收藏、战力、等级、在售/公示剩余时间。"},
-  {emoji:"⚡", title:"本地快速搜索，秒出结果", page:"search", goLabel:"去搜索页试试 →",
-   body:"默认 <b>本地快速搜索</b>：点击后先用本地库<b>立即显示结果</b>，后台再同步列表；只有新上架、状态变化（公示→在售）、改价或超过 24 小时的账号才补拉详情。<br><br><b>1 分钟内重复搜索</b>直接复用刚同步的数据，几乎瞬时完成。<br><br>右侧 <b>实时搜索</b> 会强制重拉列表内全部账号的详情，适合想核对最新数据时用。拉取失败的账号会汇总成「失败重试」按钮，点一下只补拉失败的。"},
-  {emoji:"📋", title:"看懂结果卡片", page:"search", goLabel:"查看搜索结果 →",
-   body:"卡片顶部：<b>区服</b>（回归服标红）+ <b>神兽 N只</b> 金色徽标 + 价格（支持还价会挂「可还价」价签）。<br>标签：购买期 / 公示期、全红/全橙装备，以及<b>神兽名称</b>（玄金）和<b>摘星侍从名称</b>（红炫彩）。<br><br>格子特效：战力 ≥18w 高战、时装+幻兵 ≥100 粉钻、折后价黑金、勾玉/收藏/时间红闪、情绪 ≥3 钻蓝、灵韵满 42 四彩；卡片底色按条件变为黑金 / 粉钻 / 钻蓝 / 纯紫 / 炫彩。<br><br>点情绪可展开称号，点元素灵蕴可看 6 个槽位等级；点「官方详情 ↗」应用内打开官网详情（共享登录态）；点「收藏」存进收藏页。"},
-  {emoji:"🗂", title:"收藏、设置与小提示", page:"settings", goLabel:"打开设置 →",
-   body:"<b>收藏页</b>可随时查看或取消收藏的账号。<br><br><b>设置 → 显示与搜索</b>可调并发数、扫描页数、折价基数、开屏动画，以及「清空搜索缓存」「清空本地数据库」「更新数据库（全量获取）」（均需连点两次确认；全量更新会忽略 24 小时有效期重新拉取全部账号详情，适合首次建库或数据异常时使用）。<br><br>小提示：在售账号到下架时间会自动隐藏，连续两次搜索都不在列表里即判定已下架；有问题欢迎到设置页加交流群 <b>249354616</b> 反馈。"}
+  {emoji:"👋", title:"欢迎来到山海一点通 v18.1", page:"catalog", goLabel:"去图鉴看看 →",
+   body:"这是一款帮你按条件<b>挑账号</b>的工具：在图鉴里选想要的宠物、侍从、外观或情绪，再到搜索页筛出在售账号，不用一个个翻。<br><br>本版<b>界面排版全面重做</b>，新增三套主题、登录态独立文件与精简扫码悬浮窗；账号数据存在本机「本地库」，搜索秒出结果。<br><br>全程只读公开在售信息，<b>不显示角色名</b>，保护原号主隐私。"},
+  {emoji:"🎨", title:"四个页面与界面主题", page:"settings", goLabel:"去设置换主题 →",
+   body:"底部导航共四页：<b>图鉴</b>（选关键词）、<b>搜索</b>（设条件看结果）、<b>收藏</b>（回看心仪账号）、<b>设置</b>（登录 / 主题 / 更新 / 公告）。<br><br>设置页「界面主题」可在<b>森屿 / 樱花 / 数据台 / 经典</b>四套里切换，默认森屿；觉得特效晃眼可开启「屏蔽特效」，卡片会降级为清爽纯色。"},
+  {emoji:"🔐", title:"扫码登录，更新不用重登", page:"settings", goLabel:"去设置页登录 →",
+   body:"打开 <b>设置 → QQ扫码登录</b>，悬浮窗<b>不再显示大二维码</b>，只保留「等待扫码 | 存图 | 刷新 | 关闭」状态条，二维码在后台保持不刷新。<br><br>点「<b>存图</b>」把二维码保存到相册，再用手机 QQ → 扫一扫 → 相册选图 → 确认登录，成功后自动回到 App。<br><br>登录态写入<b>独立文件 login_state.json</b>，覆盖安装/更新版本自动恢复，无需每次重扫；仅在失效时才提示重新登录。"},
+  {emoji:"☑️", title:"图鉴选词与年份档位", page:"catalog", goLabel:"去图鉴选关键词 →",
+   body:"图鉴支持<b>宠物 / 异兽 / 服装 / 武器 / 物品 / 情绪 / 称号 / 头像框</b>，分类内可搜名字、切年份档位（八万年 / 五万年 / 三万年…）与子分类（服装含「高定」三套男女装多选）。<br><br>点条目加入关键词：<b>★ 必须有</b>是硬性条件，<b>☆ 选有</b>是加分项；红 × 可一键清空输入。<br><br>带年份的关键词<b>严格同档匹配</b>：搜「八万年·狴犴」只出八万年，不会混进千年；不带年份的「狴犴」才跨年份匹配。"},
+  {emoji:"⚡", title:"先搜关键词，再点「过滤」", page:"search", goLabel:"去搜索页 →",
+   body:"「去选择搜号关键词 →」下方就是<b>开始搜索</b>，默认<b>本地快速搜索</b>：先秒出本地结果，后台再同步新上架 / 改价 / 状态变化的账号，1 分钟内重复搜索直接复用。<br><br>改过关键词或筛选条件后，点「<b>过滤</b>」统一生效（不逐项实时重算，避免卡顿），并按新关键词重算命中；想重来可点结果标题旁的「<b>清空搜索结果</b>」。<br><br>状态栏会显示「<b>关键词搜到 N 个 · 过滤掉 M 个</b>」，右侧显示「找到了 N 个账号」。"},
+  {emoji:"🎛", title:"三层筛选：常规 / 人物 / 宠物", page:"search", goLabel:"去设置筛选 →",
+   body:"<b>常规筛选</b>：阶段、平台、区服（可搜微信/QQ 合区并一键选整组）、战力、价格、神兽数量、情绪数量、神兵四件（轩辕剑/神农鼎/祝融火/蚩尤旗各自独立 ≥ / ≤）、元素灵韵等级、屏蔽回归服。<br><br><b>人物属性筛选</b> 53 项、<b>宠物属性筛选</b> 8 组（大荒/主元素·攻击与防御穿透、近远程伤害、暴击伤害、属性转化率）都点「应用筛选」生效。所有区间都写明「<b>≥下限 / ≤上限</b>」，下限不能大于或等于上限。<br><br>宠物属性筛选还可指定强宠 / 进化宠 / 神兽，须全部拥有且逐只达标，并同步勾选图鉴对应档位。"},
+  {emoji:"📋", title:"看懂结果卡片与特效", page:"search", goLabel:"查看搜索结果 →",
+   body:"卡片顶部是<b>区服 + 回归服/可还价价签 + 神兽 N只 + 价格</b>；标签区显示阶段、全红/全橙装备与神兽名。<br><br><b>战力 ≥18w 的账号</b>：「公示期」蓝色炫光、「购买期」红色炫光，「全橙装备」金色流光、「全红装备」红色炫彩；另有高战、三档年份宠物数量（八万/五万/三万）、元素庇护、黑金折后价、钻蓝情绪、四彩灵蕴等特效。<br><br>点情绪可展开称号，点灵蕴看 6 槽等级；收藏后的卡片与搜到时完全一致。"},
+  {emoji:"🔎", title:"官方信息与宠物数值面板", page:"search", goLabel:"打开结果卡片 →",
+   body:"卡片底部「官方信息」有<b>属性 / 背包 / 宠物 / 外观 / 称号 / 头像框</b>六个入口，内容与官方详情一致。<br><br>在「宠物」里点任意<b>宠物血脉 / 骑宠 / 侍从</b>即可展开数值面板：血脉直接复用对应骑宠数值；170 项属性全中文，百分比统一两位小数（如近程伤害增加 17.90、属性转化率 5.00）。<br><br>「攻击 / 防御穿透」按数值自动分为<b>大荒属性（最高）</b>、<b>主元素属性（第二高）</b>、<b>其他元素属性</b>；「外观」页还能看宠物饰品与幻宠收集进度。"},
+  {emoji:"🗂", title:"收藏、云公告与数据维护", page:"settings", goLabel:"打开设置 →",
+   body:"<b>收藏</b>页随时回看或取消收藏；卡片「官方详情 ↗」在应用内打开官网详情页，共享登录态免扫码。<br><br><b>云公告</b>每次启动显示云端内容（云端可开关是否每次弹），设置页可看全部历史公告；启动还会检查更新与登录态。<br><br>设置页可调并发 / 折价基数 / 屏蔽特效，提供「清空搜索缓存」「清空本地数据库」「更新数据库（全量获取）」；在售账号到下架时间会自动隐藏。"},
+  {emoji:"✅", title:"开始挑号吧", page:"catalog", goLabel:"去图鉴开始 →",
+   body:"上手路线：<b>① 设置页扫码登录 → ② 图鉴勾选想要的关键词 → ③ 开始搜索 → ④ 按需要设筛选并点「过滤」 → ⑤ 看卡片特效与官方信息 → ⑥ 收藏心仪账号</b>。<br><br>本教程可随时在 <b>设置 → 查看新手教程</b> 重看；遇到问题或想提建议，欢迎到设置页加交流群（一群～五群可一键复制）反馈。"}
 ];
 let tutorialIdx = 0;
 function tutorialSeen() { try { return localStorage.getItem(TUTORIAL_KEY) === "1"; } catch(e) { return false; } }
@@ -466,7 +577,8 @@ function stripResultForCache(r) {
   return c;
 }
 function saveResultCache() {
-  if (!results.length) { clearResultCache(false); return; }
+  /* v17.9：搜完 0 条也保留关键词/筛选条件，否则重启后关键词全丢 */
+  if (!results.length && !(searchedOnce && !resultsCleared)) { clearResultCache(false); return; }
   const cache = {
     ts: Date.now(), sv: 2,
     results: results.map(stripResultForCache),
@@ -474,7 +586,7 @@ function saveResultCache() {
     keywords: keywords.slice(), optional: optional.slice(), mode: mode,
     kwKinds: Object.assign({}, kwKinds),
     sort: $("sort").value, sortDir: sortDir,
-    filters: {stage:$("stage").value, pc:$("pc").value, zone:$("zone").value, pmin:$("pmin").value, pmax:$("pmax").value, priceMin:$("priceMin").value, priceMax:$("priceMax").value, emoGt:($("emoGt")?$("emoGt").value:""), lyMin:($("lyMin")?$("lyMin").value:""), lyMax:($("lyMax")?$("lyMax").value:""), zhaixing1:(($("zhaixing1")&&$("zhaixing1").checked)?1:0), hideRegress:(($("hide-regress")&&$("hide-regress").checked)?1:0), attrConds:getAttrConds(), petAttrConds:getPetAttrConds(), petAttrTargets:getPetAttrTargets()}
+    filters: {stage:$("stage").value, pc:$("pc").value, zone:$("zone").value, pmin:$("pmin").value, pmax:$("pmax").value, priceMin:$("priceMin").value, priceMax:$("priceMax").value, emoGt:($("emoGt")?$("emoGt").value:""), lyMin:($("lyMin")?$("lyMin").value:""), lyMax:($("lyMax")?$("lyMax").value:""), godMin:($("godMin")?$("godMin").value:""), godMax:($("godMax")?$("godMax").value:""), ...Object.fromEntries(SHENBING_FIELDS.flatMap(([k])=>[[ "sb_"+k+"_min", $("sb_"+k+"_min")?$("sb_"+k+"_min").value:"" ],[ "sb_"+k+"_max", $("sb_"+k+"_max")?$("sb_"+k+"_max").value:"" ]])), zhaixing1:(($("zhaixing1")&&$("zhaixing1").checked)?1:0), hideRegress:(($("hide-regress")&&$("hide-regress").checked)?1:0), attrConds:getAttrConds(), petAttrConds:getPetAttrConds(), petAttrTargets:getPetAttrTargets()}
   };
   let text;
   try { text = JSON.stringify(cache); } catch(e) { console.log("result cache stringify failed: "+e.message); return; }
@@ -514,8 +626,8 @@ function restoreResultCache() {
   if (!raw) return;
   try {
     const c = JSON.parse(raw);
-    if (!c || !Array.isArray(c.results) || !c.results.length) return;
-    results = c.results;
+    if (!c || !Array.isArray(c.results)) return;
+    results = c.results; searchedOnce = true; restoredEmpty = !c.results.length;
     keywords = c.keywords || [];
     optional = c.optional || [];
     if (c.kwKinds && typeof c.kwKinds === "object") { kwKinds = Object.assign({}, c.kwKinds); saveKwKinds(); }
@@ -527,7 +639,7 @@ function restoreResultCache() {
     sortDir = c.sortDir || "desc";
     $("sort-dir").textContent = sortDir === "desc" ? "↓" : "↑";
     const f = c.filters || {};
-    ["stage","pc","zone","pmin","pmax","priceMin","priceMax","emoGt","lyMin","lyMax"].forEach(id => { if (f[id] !== undefined) $(id).value = f[id]; });
+    ["stage","pc","zone","pmin","pmax","priceMin","priceMax","emoGt","lyMin","lyMax","godMin","godMax","sb_xy_min","sb_xy_max","sb_sn_min","sb_sn_max","sb_zr_min","sb_zr_max","sb_cy_min","sb_cy_max"].forEach(id => { if (f[id] !== undefined) $(id).value = f[id]; });
     if ($("zhaixing1")) $("zhaixing1").checked = Number(f.zhaixing1||0) === 1;
     if ($("hide-regress")) $("hide-regress").checked = Number(f.hideRegress||0) === 1;
     if (Array.isArray(f.attrConds)) { cfg.attrConds = f.attrConds; try { localStorage.setItem("wxs_cfg", JSON.stringify(cfg)); } catch(e2) {} renderAttrConds(); }
@@ -538,7 +650,7 @@ function restoreResultCache() {
       const zs = $("zone").value.split("|").map(zoneKeyOf);
       $("zone").value = zs.length ? zs.join("|") : "all";
     }
-    refreshPcUI(); refreshZoneUI();
+    refreshPcUI(); refreshZoneUI(); refreshSbCount();
     const rawStatus = c.status || `已恢复 ${results.length} 条结果`;
     const oldHit = rawStatus.match(/^(.*?)\s*·\s*(?:命中|找到了)\s*(\d+)/);
     setStatus(oldHit ? oldHit[1] : rawStatus, c.hits || (oldHit ? oldHit[2] : results.length));
@@ -548,7 +660,7 @@ function restoreResultCache() {
     }
     $("bar").style.width = "100%";
     // 图鉴在 restore 之后才挂到 catalog 全局，等当前初始化栈跑完再渲染
-    setTimeout(() => { try { renderResults(); } catch(e) {} toast("已恢复上次搜索结果（" + results.length + " 条）"); }, 0);
+    setTimeout(() => { try { renderResults(); } catch(e) {} toast(results.length ? ("已恢复上次搜索结果（" + results.length + " 条）") : "已恢复上次的搜索条件，点「开始搜索」重新搜一次"); }, 0);
   } catch(e) {
     try { localStorage.removeItem(RESULT_CACHE_KEY); } catch(e2) {}
   }
@@ -887,30 +999,49 @@ const DEFAULT_REGRESS = {
   wx: [347, 292],   // 微信：347霞隐瀑(2026)、292墟门山(2025)
   qq: [362, 306]    // QQ：362淏水涧(2026)、306仙游崖(2025)
 };
-let regressServers = {...DEFAULT_REGRESS};
+let regressServers = {wx:DEFAULT_REGRESS.wx.slice(), qq:DEFAULT_REGRESS.qq.slice()};
+/* v16.18：渠道名规范化（兼容 QQ/QQ大写/WX/WX大写/weixin/微信） */
+function normChannel(v) {
+  const s = String(v == null ? "" : v).toLowerCase();
+  if (s === "wx" || s === "weixin" || s === "wechat" || s.indexOf("微信") >= 0) return "wx";
+  if (s === "qq" || s.indexOf("qq") >= 0) return "qq";
+  return "";
+}
 function setRegressServers(obj) {
   if (!obj || typeof obj !== "object") return;
   const clean = arr => Array.isArray(arr) ? arr.map(Number).filter(n => n > 0) : null;
   const wx = clean(obj.wx), qq = clean(obj.qq);
-  if (wx) regressServers.wx = wx;
-  if (qq) regressServers.qq = qq;
+  // 与内置名单合并，避免云端漏配某个区号时反而漏过滤
+  if (wx) regressServers.wx = Array.from(new Set([...DEFAULT_REGRESS.wx, ...wx]));
+  if (qq) regressServers.qq = Array.from(new Set([...DEFAULT_REGRESS.qq, ...qq]));
 }
 function isRegressServer(r) {
   if (!r) return false;
-  // 优先用结构化字段；没有则从 server 字符串解析（兼容老缓存）
-  let ch = r.channel || "", shown = null;
-  const srv = String(r.server||"");
-  const sm = srv.match(/^(\d+)/);
-  if (sm) shown = Number(sm[1]);
-  if (!ch && /微信|WX/i.test(srv)) ch = "wx";
-  if (!ch && /QQ/i.test(srv)) ch = "qq";
-  if (r.partition && (r.channel === "qq" || r.channel === "wx")) {
-    const off = r.channel === "qq" ? (cfg.qq_offset||500) : (cfg.wx_offset||100);
-    shown = Number(r.partition) - Number(off||0);
+  const srv = String(r.server || "");
+  // 官方回归服展示名本身带「回归」（如「回归-WX347霞隐瀑」），直接命中
+  if (/回归/.test(srv)) return true;
+  const ch = normChannel(r.channel);
+  let shown = null, chFromSrv = "";
+  // 优先匹配「渠道前缀+区号」（WX347 / QQ362 / 微信347 / 回归-WX347霞隐瀑）
+  const pm = srv.match(/(wx|微信|qq)\D*(\d+)/i);
+  if (pm) {
+    chFromSrv = normChannel(pm[1]);
+    shown = Number(pm[2]);
+  } else {
+    const sm = srv.match(/(\d+)/);
+    if (sm) shown = Number(sm[1]);
+    chFromSrv = normChannel(srv);
   }
-  if (shown === null || !ch) return false;
-  const list = regressServers[ch === "qq" ? "qq" : "wx"] || [];
-  return list.indexOf(shown) >= 0;
+  const useCh = ch || chFromSrv;
+  // server 无区号时用 partition 换算兜底（server 显示值优先，避免偏移配置不同步导致误判）
+  if (shown === null && useCh && r.partition) {
+    const off = useCh === "qq" ? (Number(cfg.qq_offset) || 500) : (Number(cfg.wx_offset) || 100);
+    shown = Number(r.partition) - off;
+  }
+  if (shown === null || !isFinite(shown)) return false;
+  if (useCh) return (regressServers[useCh] || []).indexOf(shown) >= 0;
+  // 老缓存/云端包只有纯数字区号且无渠道：按两渠道合并名单判定（名单互不重叠）
+  return [...(regressServers.wx || []), ...(regressServers.qq || [])].indexOf(shown) >= 0;
 }
 function serverTag(r) {
   return isRegressServer(r) ? '<span class="regress-tag">回归服</span>' : "";
@@ -948,9 +1079,49 @@ function jadeCell(r) {
   return `<b class="jade-num"><span class="${gouCls}">${gou.toLocaleString()}</span></b>`;
 }
 function serverLabel(part, pf, ch) {
-  const off = ch === "qq" ? cfg.qq_offset : cfg.wx_offset;
+  const c = normChannel(ch);
+  const off = c === "qq" ? cfg.qq_offset : cfg.wx_offset;
   const shown = (Number(part || 0) - Number(off || 0));
-  return `${shown}·${pf === "ios" ? "iOS" : "安卓"}·${ch === "qq" ? "QQ" : "微信"}`;
+  return `${shown}·${String(pf||"").toLowerCase() === "ios" ? "iOS" : "安卓"}·${c === "qq" ? "QQ" : "微信"}`;
+}
+/* 区服 / 渠道拆成两块：.sp-no 区服号、.sp-ch 渠道（安卓·QQ）
+   经典主题保持一行内联显示，森屿 / 樱花把 .sp-no / .sp-ch 设成块级竖着排 */
+function serverParts(text) {
+  const s = String(text || "");
+  if (!s) return "";
+  const arr = s.split("·").map(x => x.trim()).filter(x => x !== "");
+  if (arr.length < 2) return esc(s);
+  const no = arr[0];
+  const ch = arr.slice(1).map(x => `<span class="sp">${esc(x)}</span>`).join('<span class="sp-sep">·</span>');
+  return `<span class="sp-no">${esc(no)}</span><span class="sp-sep sp-first">·</span><span class="sp-ch">${ch}</span>`;
+}
+/* 互通大区：显示区号 ≥1001 的就是安卓/微信/QQ/iOS 数据互通的大区，
+   界面统一显示「互通N区」（从 1 区开始）；
+   底层区号保持不变，回归服判定 / 区服筛选 / 合区查询照常工作 */
+const TONGTONG_BASE = 1000;
+function tongtongName(num) {
+  const n = Number(num);
+  if (!isFinite(n) || n <= TONGTONG_BASE) return "";
+  return "互通" + (n - TONGTONG_BASE) + "区";
+}
+function serverDisplayText(server) {
+  const s = String(server || "").trim();
+  if (!s) return s;
+  const head = s.split("·")[0].trim();
+  if (/^\d+$/.test(head)) {
+    const tt = tongtongName(Number(head));
+    if (tt) return tt;
+  }
+  return s;
+}
+function zoneKeyDisplay(key) {
+  const s = String(key || "");
+  const parts = s.split("·");
+  if (parts.length >= 2 && /^\d+$/.test(parts[0].trim())) {
+    const tt = tongtongName(Number(parts[0].trim()));
+    if (tt) return tt + "·" + parts.slice(1).join("·");
+  }
+  return s;
 }
 function roleBrief(r) {
   const gs = parseJson(r.gameSummary, {}) || {};
@@ -1217,7 +1388,15 @@ function parseLookInfo(gd) {
   const customCt = String(((((gd.part1 || {}).Custom || [])[1]) || {}).Count || "");
   const titleCt = String(((((gd.part1 || {}).Title || [])[1]) || {}).ct || "");
   const frameCt = String(((((gd.part1 || {}).Frame || [])[1]) || {}).Count || "");
-  return {fx, yf, bs, ys, wp, custom, customCt, titleCt, frameCt};
+  // v16.9：山海经收集进度中的「宠物饰品」「幻宠」（成就页数据）
+  const shjList = ((((gd.part1 || {}).Shanhaijing || [])[0]) || {}).CollectionList || [];
+  const shjFind = nm => shjList.find(x => x && x.Name === nm) || null;
+  const pd = shjFind("宠物饰品"), pp = shjFind("幻宠");
+  const achieve = {
+    petDecor: pd ? [Number(pd.CollectionNum) || 0, Number(pd.TotalNum) || 0] : null,
+    phantomPet: pp ? [Number(pp.CollectionNum) || 0, Number(pp.TotalNum) || 0] : null
+  };
+  return {fx, yf, bs, ys, wp, custom, customCt, titleCt, frameCt, achieve};
 }
 /* 元素庇护（官方 state_base 551005~551008，取自 part1.Buff）：不同账号各不相同 */
 const ELEMENT_INFO = {
@@ -1304,7 +1483,7 @@ function walkDetail(detail) {
     frames: avatarFrames,
     bag: parseBagInfo(gd),
     petInfo: parsePetInfo(gd),
-    look: {fx:lookInfo.fx, yf:lookInfo.yf, bs:lookInfo.bs, ys:lookInfo.ys, wp:lookInfo.wp, custom:lookInfo.custom, customCt:lookInfo.customCt},
+    look: {fx:lookInfo.fx, yf:lookInfo.yf, bs:lookInfo.bs, ys:lookInfo.ys, wp:lookInfo.wp, custom:lookInfo.custom, customCt:lookInfo.customCt, achieve:lookInfo.achieve},
     titleCt: lookInfo.titleCt, frameCt: lookInfo.frameCt
   };
   return {gd, pets:[...pets], clothes:[...clothes], fashion, weapon,
@@ -1603,6 +1782,20 @@ function godBeastNames(r) {
   const norm = s => String(s || "").replace(/^(.*?万年·|限时测试·)/, "");
   return (r.pets || []).filter(p => { const nm = norm(p); return gods.some(g => nm === g); }).map(p=>String(p));
 }
+/* v16.11：四件上古神兵（轩辕剑/神农鼎/祝融火/蚩尤旗）等级，直接由装备道具→武器的 dinfo.bag.w + itemMap 解析 */
+const SHENBING_FIELDS = [["xy","轩辕剑"],["sn","神农鼎"],["zr","祝融火"],["cy","蚩尤旗"]];
+function shenbingLevelsOf(r) {
+  const di = (r && r.dinfo) || null, bag = di && di.bag;
+  const ids = [...(bag && Array.isArray(bag.w) ? bag.w : []), ...(bag && Array.isArray(bag.e) ? bag.e : [])];
+  const out = {};
+  ids.forEach(id => {
+    const it = itemMap[String(id)], nm = it && it.name;
+    if (!nm) return;
+    const m = String(nm).match(/^(轩辕剑|神农鼎|祝融火|蚩尤旗)·(\d+)级$/);
+    if (m) { const lv = Number(m[2]); if (!out[m[1]] || lv > out[m[1]]) out[m[1]] = lv; }
+  });
+  return out;
+}
 function godBeastCount(r) { return godBeastNames(r).length; }
 /* 摘星侍从：图鉴 pet 里 grade 为「摘星者（双甲）」的侍从 */
 function zhaixingNames(r) {
@@ -1627,7 +1820,8 @@ function yearPetCounts(r) {
 }
 function yearPetBadges(r) {
   const c = yearPetCounts(r);
-  return `<div class="yr-pet-row" title="八万年 / 五万年 / 三万年 宠物数量">` +
+  const hp = Number(r.power||0) >= 180000;
+  return `<div class="yr-pet-row${hp?" hp":""}" title="八万年 / 五万年 / 三万年 宠物数量">` +
     YEAR_PET_TIERS.map(t => `<span class="yr-pet-badge ${t.cls}">${t.short}年 <b>${c[t.key]}</b>只</span>`).join("") +
     `</div>`;
 }
@@ -1705,27 +1899,17 @@ function renderFavorites() {
     box.innerHTML = `<div class="empty">暂无收藏，或尚未获取当前账号收藏</div>`;
     return;
   }
-  box.innerHTML = favResults.map(r => {
-    const tags = (r.tags || []).filter(t => t === "全红装备" || t === "全橙装备").slice(0, 3).map(t => `<span class="tag">${esc(t)}</span>`).join("");
-    const stage = r.status===400 ? "购买期" : r.status===300 ? "公示期" : "其他";
-    const cAlt = godBeastCount(r) >= 4 && (r.emotions||[]).length >= 1;
-    return `<div class="result ${r.status===300 ? "pending" : "buy"}">
-      <div class="rtop"><div class="rname"><div class="server-line ${isRegressServer(r)?"is-regress":""}">${esc(r.server)}${serverTag(r)}</div></div><div class="price-box"><div class="price-line">${elemBadge(r)}<div class="rprice">¥${Number(r.price||0).toFixed(0)}</div></div>${r.can_bargain?`<span class="bargain-tag"><i>¥</i>可还价</span>`:""}</div></div>
-      <div class="rmeta"><span class="tag">${stage}</span>${tags}${gdBadge(r)}</div>
-      <div class="rgrid">
-        <div class="kv ${Number(r.power||0)>=180000?"high-power":""}">${Number(r.power||0)>=180000?`<span class="hp-badge">高战</span>`:""}<b>${Number(r.power||0).toLocaleString()}</b><small>战力 / ${r.level}级</small></div>
-        <div class="kv ${Number(r.n_clothes||0)>=100?"pink-fashion":(cAlt?"pink-solid":"")}">${Number(r.n_clothes||0)>=100?`<span class="pf-badge">时装多</span>`:(cAlt?`<span class="pf-badge alt">神兽多</span>`:"")}<b>${r.n_clothes||0}</b><small>时装+幻兵</small></div>
-        <div class="kv ${((godBeastNames(r)||[]).length||(zhaixingNames(r)||[]).length||Number(r.power||0)>=180000||Number(r.n_clothes||0)>=100)?"black-gold":""}"><b>¥${Number(r.net_price||0).toFixed(0)}</b><small>折后 / 折¥${Number(r.discount||0).toFixed(0)}</small></div>
-        <div class="kv ${((godBeastNames(r)||[]).length||(zhaixingNames(r)||[]).length||Number(r.power||0)>=180000||(r.emotions||[]).length)?"red-flash":""}">${jadeCell(r)}<small>勾玉</small></div>
-        <div class="kv ${((godBeastNames(r)||[]).length||(zhaixingNames(r)||[]).length||Number(r.power||0)>=180000||(r.emotions||[]).length)?"red-flash":""}"><b>${r.fav||0}</b><small>收藏 / ${r.n_pets||0}宠</small></div>
-        <div class="kv ${((godBeastNames(r)||[]).length||(zhaixingNames(r)||[]).length||Number(r.power||0)>=180000||(r.emotions||[]).length)?"red-flash":""}"><b>${esc(timeLeft(r.publish_till))}</b><small>${r.status===300 ? "公示剩余 "+esc(timeLeft(r.announce_till)) : "在售剩余"}</small></div>
-      </div>
-      ${yearPetBadges(r)}
-      <div class="rfoot"><button class="btn secondary fav-btn on" data-sn="${esc(r.sn)}" data-valid="false">★ 已收藏 · 点击取消</button><button class="btn detail-btn" data-sn="${esc(r.sn)}">官方详情 ↗</button><span>${cfg.show_sn ? esc(r.sn) : "SN已隐藏"}</span><span>${r.supplier_ok ? "" : "⚠ 商户异常"}</span></div>
-    </div>`;
-  }).join("");
-  box.querySelectorAll(".fav-btn").forEach(b => b.onclick = () => setFavorite(b.dataset.sn, false));
-  box.querySelectorAll(".detail-btn").forEach(b => b.onclick = () => openOfficialDetail(b.dataset.sn));
+  // v16.9：收藏按当前关键词补充命中标签与最新详情，与搜索结果卡片保持完全一致
+  favResults.forEach(r => {
+    const rec = localDB && localDB.map && localDB.map.get(String(r.sn));
+    if (!rec) return;
+    const m = materializeRecord(rec, keywords, optional);
+    if (!m) return;
+    r.hits = m.hits; r.matched = m.matched; r.opt_matched = m.opt_matched;
+    if (m.dinfo && !r.dinfo) r.dinfo = m.dinfo;
+  });
+  box.innerHTML = favResults.map(r => resultCardHtml(r, true)).join("");
+  bindResultCards(box, true);
 }
 
 /* 拉取单个账号的完整详情，生成可持久化到本地库的记录 */
@@ -1883,12 +2067,12 @@ function renderAttrConds() {
   const body = $("attr-body"), badge = $("attr-count"), conds = getAttrConds();
   const map = {}; conds.forEach(c => { map[c.k] = c; });
   if (body && !body.dataset.built) {
-    let html = '<div class="attr-hint">按角色详情里的属性直接填写 ≥ / ≤ 数值，留空表示不限；可同时设多个条件。输入时不即时重算，点「应用筛选」后统一生效。属性数据需账号详情已拉取（旧本地库可在设置里全量更新）。</div>';
+    let html = '<div class="attr-hint">按角色详情填写：左侧「≥下限」为大于等于（最低值），右侧「≤上限」为小于等于（最高值）；两栏都填时下限必须小于上限。留空不限，可同时设多个条件。输入时不即时重算，点「应用筛选」后统一生效。属性数据需账号详情已拉取（旧本地库可在设置里全量更新）。</div>';
     ATTR_GROUPS.forEach(gr => {
       html += `<div class="attr-group-title">${gr.g}</div>`;
       gr.items.forEach(([k,label]) => {
         const c = map[k] || {};
-        html += `<div class="attr-row"><span>${label}</span><input type="number" inputmode="decimal" data-ak="${k}" data-side="min" placeholder="≥" value="${esc(c.min||"")}"><input type="number" inputmode="decimal" data-ak="${k}" data-side="max" placeholder="≤" value="${esc(c.max||"")}"></div>`;
+        html += `<div class="attr-row"><span>${label}</span><input type="number" inputmode="decimal" data-ak="${k}" data-side="min" placeholder="≥下限" value="${esc(c.min||"")}"><input type="number" inputmode="decimal" data-ak="${k}" data-side="max" placeholder="≤上限" value="${esc(c.max||"")}"></div>`;
       });
     });
     body.innerHTML = html;
@@ -1917,11 +2101,15 @@ function syncAttrConds(recalc) {
     if (!c) { c = {k, min:"", max:""}; conds.push(c); }
     c[side] = v;
   });
+  if (recalc === true) {
+    const err = findCondRangeError(conds, k => ATTR_LABEL[k] || k);
+    if (err) { toast(err + "，请修改后再应用"); return false; }
+  }
   cfg.attrConds = conds;
   try { localStorage.setItem("wxs_cfg", JSON.stringify(cfg)); } catch(e) {}
   const badge = $("attr-count");
   if (badge) { badge.textContent = conds.length ? ` · ${conds.length}项` : ""; badge.style.display = conds.length ? "" : "none"; }
-  if (recalc) { const n = renderResults(); saveResultCache(); updateFilterStatus("过滤", n); }
+  if (recalc === true) { const n = renderResults(); saveResultCache(); updateFilterStatus("过滤", n); }
 }
 function bindAttrPicker() {
   const btn = $("btn-attr"); if (!btn) return;
@@ -1933,7 +2121,7 @@ function bindAttrPicker() {
     cfg.attrConds = [];
     saveAttrConds(); toast("已清空人物属性条件");
   };
-  $("attr-apply").onclick = () => { syncAttrConds(true); closeAttrPicker(); toast(getAttrConds().length ? "已应用人物属性筛选" : "已取消人物属性筛选"); };
+  $("attr-apply").onclick = () => { if (syncAttrConds(true) === false) return; closeAttrPicker(); toast(getAttrConds().length ? "已应用人物属性筛选" : "已取消人物属性筛选"); };
   const m = $("attr-mask"); if (m) m.addEventListener("click", e => { if (e.target === m) closeAttrPicker(); });
   renderAttrConds();
 }
@@ -1949,14 +2137,14 @@ function renderPetAttrConds() {
   const body = $("petattr-body"), badge = $("petattr-count"), conds = getPetAttrConds();
   const map = {}; conds.forEach(c => { map[c.k] = c; });
   if (body && !body.dataset.built) {
-    let html = '<div class="attr-hint">仅对当前搜索结果中的账号生效。选定宠物会同步勾选图鉴中对应档位（如八万年）的条目，并同时作为二次筛选；所选宠物须全部拥有，若再填属性条件，则每只所选宠物都要满足全部条件。大荒属性=最高攻击/防御穿透，主元素属性=第二高攻击/防御穿透，伤害/暴击伤害/属性转化率按面板显示的两位小数填写（如 17.90、5.00）。输入与选宠不即时重算，点「应用筛选」后统一生效。</div>' +
+    let html = '<div class="attr-hint">仅对当前搜索结果中的账号生效。左侧「≥下限」为大于等于（最低值），右侧「≤上限」为小于等于（最高值），两栏都填时下限必须小于上限；留空不限。选定宠物会同步勾选图鉴中对应档位（如八万年）的条目，并同时作为二次筛选；所选宠物须全部拥有，若再填属性条件，则每只所选宠物都要满足全部条件。大荒属性=最高攻击/防御穿透，主元素属性=第二高攻击/防御穿透，伤害/暴击伤害/属性转化率按面板显示的两位小数填写（如 17.90、5.00）。输入与选宠不即时重算，点「应用筛选」后统一生效。</div>' +
       '<div class="attr-group-title">筛选对象（强宠 / 进化宠 / 神兽）</div>' +
       '<div class="attr-row"><span>指定宠物</span><button type="button" class="btn secondary" id="petattr-pick-btn" style="flex:0 0 auto;padding:4px 10px;font-size:11px">选择宠物</button></div>' +
       '<div id="petattr-targets" class="pet-target-list"></div>' +
       '<div class="attr-group-title">属性条件</div>';
     PET_ATTR_FILTERS.forEach(([k, label]) => {
       const c = map[k] || {};
-      html += `<div class="attr-row"><span>${label}</span><input type="number" inputmode="decimal" data-pak="${k}" data-side="min" placeholder="≥" value="${esc(c.min||"")}"><input type="number" inputmode="decimal" data-pak="${k}" data-side="max" placeholder="≤" value="${esc(c.max||"")}"></div>`;
+      html += `<div class="attr-row"><span>${label}</span><input type="number" inputmode="decimal" data-pak="${k}" data-side="min" placeholder="≥下限" value="${esc(c.min||"")}"><input type="number" inputmode="decimal" data-pak="${k}" data-side="max" placeholder="≤上限" value="${esc(c.max||"")}"></div>`;
     });
     body.innerHTML = html;
     body.dataset.built = "1";
@@ -2032,11 +2220,16 @@ function syncPetAttrConds(recalc) {
     if (!c) { c = {k, min:"", max:""}; conds.push(c); }
     c[side] = v;
   });
+  if (recalc === true || recalc === "check") {
+    const labelMap = {}; PET_ATTR_FILTERS.forEach(([k,label]) => { labelMap[k] = label; });
+    const err = findCondRangeError(conds, k => labelMap[k] || k);
+    if (err) { toast(err + "，请修改后再应用"); return false; }
+  }
   cfg.petAttrConds = conds;
   try { localStorage.setItem("wxs_cfg", JSON.stringify(cfg)); } catch(e) {}
   const badge = $("petattr-count");
   if (badge) { badge.textContent = conds.length ? ` · ${conds.length}项` : ""; badge.style.display = conds.length ? "" : "none"; }
-  if (recalc) { const n = renderResults(); saveResultCache(); updateFilterStatus("过滤", n); }
+  if (recalc === true) { const n = renderResults(); saveResultCache(); updateFilterStatus("过滤", n); }
 }
 function bindPetAttrPicker() {
   const btn = $("btn-petattr"); if (!btn) return;
@@ -2050,7 +2243,7 @@ function bindPetAttrPicker() {
     savePetAttrConds(); toast("已清空宠物属性条件");
   };
   if ($("petattr-apply")) $("petattr-apply").onclick = () => {
-    syncPetAttrConds(false);
+    if (syncPetAttrConds("check") === false) return;
     syncPetAttrTargetsToCatalog(getPetAttrTargets());
     const n = renderResults(); saveResultCache(); updateFilterStatus("过滤", n);
     closePetAttrPicker();
@@ -2090,14 +2283,28 @@ function removePetAttrSyncedKws() {
   syncFromCatalog();
   try { renderCatalog(); } catch(e) {}
 }
-function recomputeResultsHits() {
+/* 关键词集合指纹：只有关键词/匹配模式变了才重算命中，避免每次渲染都全量重算 */
+let _hitsKwSig = "";
+function kwSignature() {
+  return mode + "|" + keywords.join("\u0001") + "|" + optional.join("\u0001");
+}
+/* 按当前关键词重算已有结果的命中：
+   改过关键词后点「过滤」时调用，否则「过滤」会沿用搜索那一刻算好的旧命中，
+   新关键词完全不参与判定（看着就像乱出结果）。 */
+function recomputeResultsHits(force) {
+  const sig = kwSignature();
+  if (!force && sig === _hitsKwSig) return;
+  _hitsKwSig = sig;
   const map = localDB && localDB.map;
   results.forEach(r => {
     const rec = (map && map.get(String(r && r.sn))) || r;
     if (!rec) return;
+    /* 结果缓存里没存 clothes / dinfo（stripResultForCache 删掉了），
+       拿它重算会把「服装 / 称号类关键词」误判成不命中 → 只用本地库记录重算 */
+    if (rec === r && !r.clothes) return;
     const m = materializeRecord(rec, keywords, optional);
     if (!m) return;
-    r.hits = m.hits; r.matched = m.matched; r.optMatched = m.optMatched;
+    r.hits = m.hits; r.matched = m.matched; r.opt_matched = m.opt_matched; r.opt_count = m.opt_count;
   });
 }
 /* 按图鉴当前档位（或八万年）把基础名解析为图鉴条目的完整名，如「帝江」→「八万年·帝江」 */
@@ -2604,6 +2811,11 @@ function renderInfoModal() {
     const clothTotal = fx.length + yf.length + bs.length + ys.length;
     html += `<div class="info-note">数据与官方详情「外观」一致</div>`;
     html += `<div class="info-sum"><div><b>${clothTotal}</b><small>时装解锁</small></div><div><b>${wp.length}</b><small>幻兵解锁</small></div><div><b>${(l.custom||[]).length}</b><small>种族解锁</small></div></div>`;
+    const pd = l.achieve && l.achieve.petDecor, pp = l.achieve && l.achieve.phantomPet;
+    html += `<div class="attr-group-title">收集进度</div><div class="info-sum">` +
+      `<div><b>${pd ? (pd[0] + "/" + pd[1]) : "—"}</b><small>宠物饰品</small></div>` +
+      `<div><b>${pp ? (pp[0] + "/" + pp[1]) : "—"}</b><small>幻宠</small></div>` + `</div>`;
+    if (!pd && !pp) html += `<div class="info-note">该账号详情为旧版，点「开始搜索」自动补全后可显示宠物饰品与幻宠进度</div>`;
     html += `<div class="attr-group-title">时装·发型（${fx.length}）</div>` + infoTags(fx);
     html += `<div class="attr-group-title">时装·服饰（${yf.length}）</div>` + infoTags(yf);
     html += `<div class="attr-group-title">时装·背饰（${bs.length}）</div>` + infoTags(bs);
@@ -2721,6 +2933,28 @@ function zoneKeyOf(server) {
   return s; // 已是「区号·渠道」或其他格式，原样返回
 }
 let zoneChannel = "all"; // 弹窗内渠道筛选：all / wx / qq
+let zoneMergeMode = ""; // v16.9：合区查询模式 "" / "wx" / "qq"
+let _mergeGroupsCache = null;
+function mergeGroupsFor(mode, kw) {
+  if (!_mergeGroupsCache) {
+    _mergeGroupsCache = {wx:[], qq:[]};
+    ["wx","qq"].forEach(md => {
+      const rows = (window.MERGE_ZONES && window.MERGE_ZONES[md]) || [];
+      const ch = md === "wx" ? "微信" : "QQ";
+      _mergeGroupsCache[md] = rows.map((row, idx) => {
+        const members = [];
+        String(row).split("/").forEach(part => {
+          const t = part.trim(), m = t.match(/(\d+)/);
+          if (m) members.push({num:m[1], key:m[1]+"·"+ch, label:t});
+        });
+        return {idx:idx+1, row:String(row), members};
+      });
+    });
+  }
+  const groups = _mergeGroupsCache[mode] || [];
+  const k = String(kw||"").trim();
+  return k ? groups.filter(g => g.row.indexOf(k) >= 0) : groups;
+}
 let zoneSearch = ""; // 弹窗内区服搜索关键词
 let zoneSelected = null; // 弹窗内勾选状态（Set），打开时从 zone 输入初始化，搜索过滤不丢失
 function collectZones() {
@@ -2744,20 +2978,41 @@ function collectZones() {
 function openZonePicker(init) {
   const list = $("zone-list"); if (!list) return;
   const zsi = $("zone-search-input"); if (zsi && zsi.value !== zoneSearch) zsi.value = zoneSearch;
+  const zcb = document.querySelector('[data-clear="zone-search-input"]');
+  if (zcb) zcb.style.display = (zsi && zsi.value) ? "" : "none";
   const allZones = collectZones();
   let zones = zoneChannel === "all" ? allZones : allZones.filter(([k]) =>
     zoneChannel === "wx" ? k.endsWith("·微信") : k.endsWith("·QQ"));
   const kw = zoneSearch.trim();
-  if (kw) zones = zones.filter(([k]) => k.includes(kw)); // 区号/文字模糊搜索
+  if (kw) zones = zones.filter(([k]) => zoneKeyDisplay(k).includes(kw) || k.includes(kw)); // 区号/文字模糊搜索（含「互通N区」）
   // 首次打开从 zone 输入初始化勾选；重绘（搜索/切渠道）时保留已有勾选
   if (init || !zoneSelected) zoneSelected = getZoneSet();
+  if (zoneMergeMode) {
+    const groups = mergeGroupsFor(zoneMergeMode, kw);
+    list.innerHTML = groups.length ? groups.map(g => {
+      const allIn = g.members.length > 0 && g.members.every(m => zoneSelected.has(m.key));
+      return `<div class="merge-group"><div class="merge-group-h"><b>${zoneMergeMode==="wx"?"微信":"QQ"}合区第 ${g.idx} 组（${g.members.length} 个区服）</b><button type="button" class="btn secondary merge-pick ${allIn?"on":""}" data-gi="${g.idx}" style="padding:3px 8px;font-size:11px">${allIn?"取消本组":"选本组"}</button></div><div class="merge-group-b">${g.members.map(m=>`<span class="info-tag ${zoneSelected.has(m.key)?"on":""}">${esc(m.label)}</span>`).join("")}</div></div>`;
+    }).join("") : '<div class="notice-empty">没有匹配的合区组，试试输入区号</div>';
+    list.querySelectorAll(".merge-pick").forEach(b => b.onclick = () => {
+      const g = groups.find(x => x.idx === Number(b.dataset.gi));
+      if (!g) return;
+      const allIn = g.members.length > 0 && g.members.every(m => zoneSelected.has(m.key));
+      g.members.forEach(m => { if (allIn) zoneSelected.delete(m.key); else zoneSelected.add(m.key); });
+      openZonePicker();
+      toast(allIn ? "已取消本组区服" : ("已选本组 " + g.members.length + " 个区服，点「确定」后点「过滤」生效"));
+    });
+    const cnt = $("zone-count");
+    if (cnt) cnt.textContent = `匹配 ${groups.length} 组合区 · 已选 ${zoneSelected.size} 个区服`;
+    const m = $("zone-mask"); if (m) m.classList.add("show");
+    return;
+  }
   if (!allZones.length) {
     list.innerHTML = '<div class="notice-empty">当前没有搜索结果。<br>请先搜索，再从结果里勾选区服。</div>';
   } else if (!zones.length) {
     list.innerHTML = '<div class="notice-empty">'+(kw?"没有匹配的区服。":"该渠道下没有区服。")+'</div>';
   } else {
     list.innerHTML = zones.map(([s,n]) =>
-      '<label class="pc-opt"><input type="checkbox" class="zone-cb" value="'+esc(s)+'"'+(zoneSelected.has(s)?" checked":"")+'><span>'+esc(s)+'</span><span style="margin-left:auto;color:var(--muted);font-size:11px">'+n+' 个</span></label>'
+      '<label class="pc-opt"><input type="checkbox" class="zone-cb" value="'+esc(s)+'"'+(zoneSelected.has(s)?" checked":"")+'><span>'+esc(zoneKeyDisplay(s))+'</span><span style="margin-left:auto;color:var(--muted);font-size:11px">'+n+' 个</span></label>'
     ).join("");
     list.querySelectorAll(".zone-cb").forEach(cb => cb.onchange = () => {
       if (cb.checked) zoneSelected.add(cb.value); else zoneSelected.delete(cb.value);
@@ -2788,12 +3043,42 @@ function initZonePicker() {
     document.querySelectorAll("#zone-list .zone-cb").forEach(cb => cb.checked = false);
     if (zoneSelected) zoneSelected.clear();
   };
+  document.querySelectorAll("[data-zm]").forEach(b => b.onclick = () => {
+    const zm = b.dataset.zm;
+    zoneMergeMode = (zoneMergeMode === zm) ? "" : zm;
+    document.querySelectorAll("[data-zm]").forEach(x => x.classList.toggle("on", x.dataset.zm === zoneMergeMode));
+    openZonePicker();
+  });
   const zsi = $("zone-search-input");
   if (zsi) zsi.oninput = () => { zoneSearch = zsi.value || ""; openZonePicker(); };
+  /* v16.13：文本输入框红 × 清空 + 神兵等级清空 */
+  document.querySelectorAll("[data-clear]").forEach(b => b.onclick = () => {
+    const el = $(b.dataset.clear); if (!el) return;
+    el.value = ""; b.style.display = "none";
+    if (b.dataset.clear === "zone-search-input") { zoneSearch = ""; openZonePicker(); }
+    el.focus();
+  });
+  ["kw","opt","zone-search-input"].forEach(id => {
+    const el = $(id), btn = document.querySelector('[data-clear="'+id+'"]');
+    if (el && btn) {
+      el.addEventListener("input", () => { btn.style.display = el.value ? "" : "none"; });
+      btn.style.display = el.value ? "" : "none";
+    }
+  });
+  if ($("sb-clear")) $("sb-clear").onclick = e => {
+    e.preventDefault(); e.stopPropagation();
+    SHENBING_FIELDS.forEach(([k]) => {
+      const mn = $("sb_"+k+"_min"), mx = $("sb_"+k+"_max");
+      if (mn) mn.value = ""; if (mx) mx.value = "";
+    });
+    refreshSbCount(); saveResultCache();
+  };
   document.querySelectorAll("#zone-channel-seg button").forEach(b => b.onclick = () => {
     document.querySelectorAll("#zone-channel-seg button").forEach(x => x.classList.remove("on"));
     b.classList.add("on");
     zoneChannel = b.dataset.zc || "all";
+    zoneMergeMode = "";
+    document.querySelectorAll("[data-zm]").forEach(x => x.classList.remove("on"));
     openZonePicker(); // 按渠道重绘列表，保留已勾选状态
   });
   const m = $("zone-mask");
@@ -2874,7 +3159,7 @@ async function doSearch(allSearch, forceRefresh) {
   cancel = false; paused = false; setBusy(true); results = []; collected = []; renderResults();
   // 本地库已有数据：先秒出本地结果，再同步列表与详情，完成后自动刷新
   if (localDB.map.size) {
-    results = buildLocalResults(allSearch);
+    results = buildLocalResults(allSearch); searchedOnce = true;
     renderResults();
     setStatus(`本地结果 ${results.length} · 正在同步最新列表…`, results.length);
   }
@@ -2892,7 +3177,7 @@ async function doSearch(allSearch, forceRefresh) {
   // 例外：本地库还有记录缺新版详情（属性/背包/宠物/外观/称号/头像框）时不能直接复用，必须补拉详情
   const detailMissingInDB = Array.from(localDB.map.values()).some(rec => !rec._gone && !hasFullDetail(rec));
   if (loggedIn && !forceRefresh && localDB.map.size && sessionFullSyncAt && (Date.now() - sessionFullSyncAt < 60000) && !detailMissingInDB) {
-    results = buildLocalResults(allSearch);
+    results = buildLocalResults(allSearch); searchedOnce = true;
     updateFilterStatus(`完成 · 本地库 ${localDB.map.size}（1 分钟内已同步）`);
     $("bar").style.width = "100%";
     notifyStop(); setBusy(false);
@@ -3090,7 +3375,7 @@ async function doSearch(allSearch, forceRefresh) {
     if (localDB.dirty) await saveLocalDB();
 
     /* 阶段 4：全部在本地库上匹配关键词，下架 / 到期的直接不显示 */
-    results = buildLocalResults(allSearch);
+    results = buildLocalResults(allSearch); searchedOnce = true;
 
     /* 阶段 5：检查商户异常（结果缓存 24 小时，本地搜索不再重复请求） */
     if (!cancel) await checkMerchants(results, workers);
@@ -3190,7 +3475,7 @@ async function doRealtimeSearch(allSearch) {
     }
     queueClosed = true;
     await Promise.all(detailWorkers);
-    results = collected;
+    results = collected; searchedOnce = true;
     if (!results.length) {
       setStatus(cancel ? `已停止 · 扫描 ${found}` : (allRoles.length ? `筛选后无结果 · 扫描 ${found}` : `未找到在售账号 · 扫描 ${found}`), 0);
       notifyStop(); setBusy(false); renderResults(); saveResultCache();
@@ -3264,7 +3549,7 @@ async function retryFailed() {
     await Promise.all(Array.from({length: Math.max(1, Math.min(workers, queue.length))}, worker));
     if (localDB.dirty) await saveLocalDB();
     if (!cancel) {
-      results = buildLocalResults(keywords.length === 0);
+      results = buildLocalResults(keywords.length === 0); searchedOnce = true;
       await checkMerchants(results, workers);
     }
     setStatus(cancel ? `已停止重试 · 成功 ${ok}` : `重试完成 · 成功 ${ok}` + (fail ? ` · 仍失败 ${fail}（可再次重试）` : ""), results.length || "");
@@ -3281,7 +3566,11 @@ async function retryFailed() {
   }
 }
 
+let lastRangeError = "";
 function filtered() {
+  const rangeErr = findInvalidRange();
+  if (rangeErr) { lastRangeError = rangeErr; return []; }
+  lastRangeError = "";
   const stage = $("stage").value, pcSet = getPcSet(), zoneSet = getZoneSet();
   const pmin = Number($("pmin").value||0), pmax = Number($("pmax").value||0), pminPrice = Number($("priceMin").value||0), pmaxPrice = Number($("priceMax").value||0);
   const emoRaw = $("emoGt") ? String($("emoGt").value||"").trim() : "", emoGt = Number(emoRaw);
@@ -3298,6 +3587,23 @@ function filtered() {
   };
   if (lyMinRaw !== "" && isFinite(lyMin)) arr = arr.filter(r => lySum(r) >= lyMin);
   if (lyMaxRaw !== "" && isFinite(lyMax)) arr = arr.filter(r => lySum(r) <= lyMax);
+  // v16.9：神兽数量与神兵等级筛选（点「过滤」生效）
+  const godMinRaw = $("godMin") ? String($("godMin").value||"").trim() : "", godMin = Number(godMinRaw);
+  const godMaxRaw = $("godMax") ? String($("godMax").value||"").trim() : "", godMax = Number(godMaxRaw);
+  if (godMinRaw !== "" && isFinite(godMin)) arr = arr.filter(r => godBeastCount(r) >= godMin);
+  if (godMaxRaw !== "" && isFinite(godMax)) arr = arr.filter(r => godBeastCount(r) <= godMax);
+  // v16.11：四件神兵各自独立输入框，按对应神兵等级分别判断
+  SHENBING_FIELDS.forEach(([k, nm]) => {
+    const mnRaw = $("sb_"+k+"_min") ? String($("sb_"+k+"_min").value||"").trim() : "";
+    const mxRaw = $("sb_"+k+"_max") ? String($("sb_"+k+"_max").value||"").trim() : "";
+    const mn = Number(mnRaw), mx = Number(mxRaw);
+    if (mnRaw === "" && mxRaw === "") return;
+    arr = arr.filter(r => {
+      const lv = shenbingLevelsOf(r)[nm];
+      if (!isFinite(lv)) return false;
+      return (mnRaw === "" || (isFinite(mn) && lv >= mn)) && (mxRaw === "" || (isFinite(mx) && lv <= mx));
+    });
+  });
   if ($("zhaixing1") && $("zhaixing1").checked) arr = arr.filter(r => zhaixingCount(r) >= 1);
   if ($("hide-regress") && $("hide-regress").checked) arr = arr.filter(r => !isRegressServer(r));
   if (getAttrConds().length) arr = arr.filter(attrPass);
@@ -3376,12 +3682,86 @@ function filtered() {
   });
   return arr;
 }
+function resultCardHtml(r, favPage) {
+
+    const highPowerTag = Number(r.power||0) >= 180000;
+    const tags = (r.tags||[]).filter(t=>t==="全红装备"||t==="全橙装备").slice(0,3).map(t=>{
+      const fx = highPowerTag ? (t==="全橙装备" ? " tag-orange-fx" : " tag-red-fx") : "";
+      return `<span class="tag${fx}">${esc(t)}</span>`;
+    }).join("");
+    const hitCountTag = ($("sort").value === "hits") ? `<span class="tag hit">关键词 ${(r.matched||[]).length}</span>` : "";
+    const hit = (r.matched||[]).filter(t=>String(t).indexOf("高定·")!==0).slice(0,4).map(t=>`<span class="tag hit">${esc(t)}</span>`).join("");
+    const opt = (r.opt_matched||[]).slice(0,3).map(t=>`<span class="tag opt">${esc(t)}</span>`).join("");
+    const stage = r.status===400?"购买期":r.status===300?"公示期":"其他";
+    const stageFx = highPowerTag ? (r.status===300 ? " tag-public-fx" : (r.status===400 ? " tag-buy-fx" : "")) : "";
+    const faved = favSet.has(r.sn);
+    const god = godBeastCount(r);
+    const bargain = r.can_bargain ? `<span class="bargain-tag"><i>¥</i>可还价</span>` : "";
+    /* v17.9：「回归服」标记挪到「可还价」左侧同一行（右对齐），不再跟着区服行走，位置不会被区服行长短挤动 */
+    const regressTag = serverTag(r);
+    const priceBottom = (regressTag || bargain) ? `<div class="price-bottom">${regressTag}${bargain}</div>` : "";
+    const godBadge = god ? `<span class="god-badge">神兽 <b>${god}</b>只</span>` : "";
+    const cBlack = Number(r.power||0) >= 180000;
+    const cAlt = god >= 4 && (r.emotions||[]).length >= 1;
+    const cPink = Number(r.n_clothes||0) >= 100;
+    const cDiamond = (r.emotions||[]).length >= 3;
+    const tCount = [cBlack,cPink,cDiamond].filter(Boolean).length;
+    // 备选条件单独达成时用纯色主题，不参与炫彩合并
+    const cardTheme = cAlt && !cBlack && !cPink && !cDiamond ? "alt"
+      : (tCount >= 2 ? "rainbow" : (cBlack ? "black" : (cPink ? "pink" : (cDiamond ? "diamond" : ""))));
+    return `<div class="result ${r.status===300?"pending":"buy"} ${cardTheme?"theme-"+cardTheme:""}">
+      <div class="rtop"><div class="rname"><div class="server-line ${isRegressServer(r)?"is-regress":""}" title="${esc(r.server)}">${serverParts(serverDisplayText(r.server))}</div></div><div class="price-box"><div class="price-line">${elemBadge(r)}${godBadge}<div class="rprice">¥${Number(r.price).toFixed(0)}</div></div>${priceBottom}</div></div>
+      <div class="rmeta"><span class="tag${stageFx}">${stage}</span>${tags}${hitCountTag}${godBeastNames(r).map(n=>`<span class="god-beast-tag">${esc(n)}</span>`).join("")}${zhaixingNames(r).map(n=>`<span class="zhaixing-tag">${esc(n)}</span>`).join("")}${gdBadge(r)}${hit}${opt}</div>
+      <div class="rgrid">
+        <div class="kv ${Number(r.power||0)>=180000?"high-power":""}">${Number(r.power||0)>=180000?`<span class="hp-badge">高战</span>`:""}<b>${Number(r.power||0).toLocaleString()}</b><small>战力 / ${r.level}级</small></div>
+        <div class="kv ${Number(r.n_clothes||0)>=100?"pink-fashion":""}">${Number(r.n_clothes||0)>=100?`<span class="pf-badge">时装多</span>`:""}<b>${r.n_clothes||0}</b><small>时装+幻兵</small></div>
+        <div class="kv ${((godBeastNames(r)||[]).length||(zhaixingNames(r)||[]).length||Number(r.power||0)>=180000||Number(r.n_clothes||0)>=100)?"black-gold":""}"><b>¥${Number(r.net_price||0).toFixed(0)}</b><small>折后 / 折¥${Number(r.discount||0).toFixed(0)}</small></div>
+        <div class="kv ${((godBeastNames(r)||[]).length||(zhaixingNames(r)||[]).length||Number(r.power||0)>=180000||(r.emotions||[]).length)?"red-flash":""}">${jadeCell(r)}<small>勾玉</small></div>
+        <div class="kv ${((godBeastNames(r)||[]).length||(zhaixingNames(r)||[]).length||Number(r.power||0)>=180000||(r.emotions||[]).length)?"red-flash":""}"><b>${r.fav||0}</b><small>收藏 / ${r.n_pets||0}宠</small></div>
+        ${SHOW_EMOTION?`<div class="kv ${(r.emotions||[]).length>=3?"diamond-cell":(cAlt?"diamond-solid":"")}"><button class="emotion-btn ${(r.emotions||[]).length?"has":""} ${(r.emotions||[]).length>=3?"diamond-btn":""}" type="button">${(r.emotions||[]).length} 个情绪</button><small>情绪数量</small></div>`:`<div class="kv" style="visibility:hidden"></div>`}
+        <div class="kv ${((r.lingyunLevels||[]).reduce((a,b)=>a+b,0)===42)?"fourcolor-cell":""}"><button class="emotion-btn lingyun-btn ${(r.lingyunLevels||[]).length?"has":""}" type="button">${(r.lingyunLevels||[]).reduce((a,b)=>a+b,0)}<span style="font-size:11px;color:var(--muted)">/42</span></button><small>元素灵蕴</small></div>
+        <div class="kv ${((godBeastNames(r)||[]).length||(zhaixingNames(r)||[]).length||Number(r.power||0)>=180000||(r.emotions||[]).length)?"red-flash":""}"><b>${esc(timeLeft(r.status===300?(r.announce_till||r.publish_till):r.publish_till))}</b><small>${r.status===300?"公示剩余":"在售剩余"}</small></div>
+        ${yearPetBadges(r)}
+        <div class="kv info-box"><div class="info-grid">${INFO_TABS.map(([k,label])=>`<button type="button" class="info-chip" data-sn="${esc(r.sn)}" data-itab="${k}">${label}</button>`).join("")}</div><small>官方信息</small></div>
+      </div>
+      ${(SHOW_EMOTION && (r.emotions||[]).length)?`<div class="emotion-list" style="display:none">${r.emotions.map(e=>`<span class="emotion-tag">${esc(e)}</span>`).join("")}</div>`:""}
+      ${(r.lingyunLevels||[]).length?`<div class="emotion-list lingyun-list" style="display:none">${r.lingyunLevels.map((lv,i)=>{const gid=(r.lingyunIdList||[])[i];const nm=gid&&gemMap[String(gid)]?gemMap[String(gid)].name:"";return `<span class="emotion-tag">${esc(nm||("灵韵"+(i+1)+" · "+lv+"级"))}</span>`;}).join("")}</div>`:""}
+      <div class="rfoot"><button class="btn secondary fav-btn ${faved?"on":""}" data-sn="${esc(r.sn)}" data-valid="${faved?"false":"true"}">${favPage?"★ 已收藏 · 点击取消":(faved?"★ 已收藏":"☆ 收藏")}</button><button class="btn detail-btn" data-sn="${esc(r.sn)}">官方详情 ↗</button><span>${cfg.show_sn?esc(r.sn):"SN已隐藏"}</span><span>${r.supplier_ok?"":"⚠ 商户异常"}</span></div>
+    </div>`;
+
+}
+function bindResultCards(box, favPage) {
+  box.querySelectorAll(".fav-btn").forEach(b => b.onclick = () => setFavorite(b.dataset.sn, b.dataset.valid === "true"));
+  box.querySelectorAll(".detail-btn").forEach(b => b.onclick = () => openOfficialDetail(b.dataset.sn));
+  box.querySelectorAll(".info-chip").forEach(b => b.onclick = () => openInfoModal(b.dataset.sn, b.dataset.itab));
+  box.querySelectorAll(".emotion-btn").forEach(b => b.onclick = () => {
+    const card = b.closest(".result");
+    // 灵蕴按钮展开灵蕴列表，情绪按钮展开情绪列表
+    const sel = b.classList.contains("lingyun-btn") ? ".lingyun-list" : ".emotion-list";
+    const list = card.querySelector(sel);
+    if (list) list.style.display = list.style.display === "none" ? "flex" : "none";
+  });
+}
+/* v17.9：空结果提示——区分「还没搜过」与「搜过了但没搜到账号」。
+   之前一律写「请先点开始搜索加载账号」，搜索其实已经跑完时属于误导。 */
+function emptyNoResultMsg() {
+  if (results.length) return "没有符合条件的账号";
+  if (restoredEmpty) return "已恢复上次的搜索条件，点「开始搜索」重新搜一次";
+  if (!searchedOnce) return "当前没有搜索结果，请先点「开始搜索」加载账号";
+  const dbN = (localDB && localDB.map) ? localDB.map.size : 0;
+  if (!dbN) return "本地库还没有账号，请先点「开始搜索」加载账号";
+  const kwN = (keywords ? keywords.length : 0) + (optional ? optional.length : 0);
+  if (!kwN) return `本地库 ${dbN} 个账号里没有满足当前筛选条件的账号，试试放宽数值区间或区服 / 阶段条件`;
+  return `本地库 ${dbN} 个账号里没有同时满足这 ${kwN} 个关键词和筛选条件的账号。试试减少关键词，或在设置页把匹配方式改成「任一命中」`;
+}
 let _lastAliveCount = -1;
 function renderResults() {
+  /* 关键词改过之后先按新关键词重算命中，避免「过滤」沿用旧命中判定 */
+  recomputeResultsHits();
   const box = $("results"), arr = filtered();
   _lastAliveCount = results.filter(r => !recordExpired(r)).length;
   if (!arr.length) {
-    let emptyMsg = searching ? "搜索中…" : "没有符合条件的账号";
+    let emptyMsg = searching ? "搜索中…" : (lastRangeError ? ("筛选范围填写有误：" + lastRangeError) : (resultsCleared ? "已清空搜索结果，点「开始搜索」重新加载" : emptyNoResultMsg()));
     if (!searching) {
       const conds = getAttrConds();
       if (conds.length && results.length) {
@@ -3396,62 +3776,51 @@ function renderResults() {
       }
       if (!getAttrConds().length && (getPetAttrConds().length || getPetAttrTargets().length)) {
         const diag = petAttrDiagnose();
-        emptyMsg = diag || (results.length ? `当前结果中没有同时拥有 ${getPetAttrTargets().join("、")} 的账号` : "当前没有搜索结果，请先点「开始搜索」加载账号");
+        emptyMsg = diag || (results.length ? `当前结果中没有同时拥有 ${getPetAttrTargets().join("、")} 的账号` : emptyNoResultMsg());
       }
     }
     box.innerHTML = `<div class="empty">${esc(emptyMsg)}</div>`; return;
   }
-  box.innerHTML = arr.slice(0,300).map(r => {
-    const tags = (r.tags||[]).filter(t=>t==="全红装备"||t==="全橙装备").slice(0,3).map(t=>`<span class="tag">${esc(t)}</span>`).join("");
-    const hitCountTag = ($("sort").value === "hits") ? `<span class="tag hit">关键词 ${(r.matched||[]).length}</span>` : "";
-    const hit = (r.matched||[]).filter(t=>String(t).indexOf("高定·")!==0).slice(0,4).map(t=>`<span class="tag hit">${esc(t)}</span>`).join("");
-    const opt = (r.opt_matched||[]).slice(0,3).map(t=>`<span class="tag opt">${esc(t)}</span>`).join("");
-    const stage = r.status===400?"购买期":r.status===300?"公示期":"其他";
-    const faved = favSet.has(r.sn);
-    const god = godBeastCount(r);
-    const bargain = r.can_bargain ? `<span class="bargain-tag"><i>¥</i>可还价</span>` : "";
-    const godBadge = god ? `<span class="god-badge">神兽 <b>${god}</b>只</span>` : "";
-    const cBlack = Number(r.power||0) >= 180000;
-    const cAlt = god >= 4 && (r.emotions||[]).length >= 1;
-    const cPink = Number(r.n_clothes||0) >= 100;
-    const cDiamond = (r.emotions||[]).length >= 3;
-    const tCount = [cBlack,cPink,cDiamond].filter(Boolean).length;
-    // 备选条件单独达成时用纯色主题，不参与炫彩合并
-    const cardTheme = cAlt && !cBlack && !cPink && !cDiamond ? "alt"
-      : (tCount >= 2 ? "rainbow" : (cBlack ? "black" : (cPink ? "pink" : (cDiamond ? "diamond" : ""))));
-    return `<div class="result ${r.status===300?"pending":"buy"} ${cardTheme?"theme-"+cardTheme:""}">
-      <div class="rtop"><div class="rname"><div class="server-line ${isRegressServer(r)?"is-regress":""}">${esc(r.server)}${serverTag(r)}</div></div><div class="price-box"><div class="price-line">${elemBadge(r)}${godBadge}<div class="rprice">¥${Number(r.price).toFixed(0)}</div></div>${bargain}</div></div>
-      <div class="rmeta"><span class="tag">${stage}</span>${tags}${hitCountTag}${godBeastNames(r).map(n=>`<span class="god-beast-tag">${esc(n)}</span>`).join("")}${zhaixingNames(r).map(n=>`<span class="zhaixing-tag">${esc(n)}</span>`).join("")}${gdBadge(r)}${hit}${opt}</div>
-      <div class="rgrid">
-        <div class="kv ${Number(r.power||0)>=180000?"high-power":""}">${Number(r.power||0)>=180000?`<span class="hp-badge">高战</span>`:""}<b>${Number(r.power||0).toLocaleString()}</b><small>战力 / ${r.level}级</small></div>
-        <div class="kv ${Number(r.n_clothes||0)>=100?"pink-fashion":(cAlt?"pink-solid":"")}">${Number(r.n_clothes||0)>=100?`<span class="pf-badge">时装多</span>`:(cAlt?`<span class="pf-badge alt">神兽多</span>`:"")}<b>${r.n_clothes||0}</b><small>时装+幻兵</small></div>
-        <div class="kv ${((godBeastNames(r)||[]).length||(zhaixingNames(r)||[]).length||Number(r.power||0)>=180000||Number(r.n_clothes||0)>=100)?"black-gold":""}"><b>¥${Number(r.net_price||0).toFixed(0)}</b><small>折后 / 折¥${Number(r.discount||0).toFixed(0)}</small></div>
-        <div class="kv ${((godBeastNames(r)||[]).length||(zhaixingNames(r)||[]).length||Number(r.power||0)>=180000||(r.emotions||[]).length)?"red-flash":""}">${jadeCell(r)}<small>勾玉</small></div>
-        <div class="kv ${((godBeastNames(r)||[]).length||(zhaixingNames(r)||[]).length||Number(r.power||0)>=180000||(r.emotions||[]).length)?"red-flash":""}"><b>${r.fav||0}</b><small>收藏 / ${r.n_pets||0}宠</small></div>
-        ${SHOW_EMOTION?`<div class="kv ${(r.emotions||[]).length>=3?"diamond-cell":(cAlt?"diamond-solid":"")}"><button class="emotion-btn ${(r.emotions||[]).length?"has":""} ${(r.emotions||[]).length>=3?"diamond-btn":""}" type="button">${(r.emotions||[]).length} 个情绪</button><small>情绪数量</small></div>`:`<div class="kv" style="visibility:hidden"></div>`}
-        <div class="kv ${((r.lingyunLevels||[]).reduce((a,b)=>a+b,0)===42)?"fourcolor-cell":""}"><button class="emotion-btn lingyun-btn ${(r.lingyunLevels||[]).length?"has":""}" type="button">${(r.lingyunLevels||[]).reduce((a,b)=>a+b,0)}<span style="font-size:11px;color:var(--muted)">/42</span></button><small>元素灵蕴</small></div>
-        <div class="kv ${((godBeastNames(r)||[]).length||(zhaixingNames(r)||[]).length||Number(r.power||0)>=180000||(r.emotions||[]).length)?"red-flash":""}"><b>${esc(timeLeft(r.publish_till))}</b><small>${r.status===300?"公示剩余 "+esc(timeLeft(r.announce_till)):"在售剩余"}</small></div>
-        <div class="kv info-box"><div class="info-grid">${INFO_TABS.map(([k,label])=>`<button type="button" class="info-chip" data-sn="${esc(r.sn)}" data-itab="${k}">${label}</button>`).join("")}</div><small>官方信息</small></div>
-      </div>
-      ${yearPetBadges(r)}
-      ${(SHOW_EMOTION && (r.emotions||[]).length)?`<div class="emotion-list" style="display:none">${r.emotions.map(e=>`<span class="emotion-tag">${esc(e)}</span>`).join("")}</div>`:""}
-      ${(r.lingyunLevels||[]).length?`<div class="emotion-list lingyun-list" style="display:none">${r.lingyunLevels.map((lv,i)=>{const gid=(r.lingyunIdList||[])[i];const nm=gid&&gemMap[String(gid)]?gemMap[String(gid)].name:"";return `<span class="emotion-tag">${esc(nm||("灵韵"+(i+1)+" · "+lv+"级"))}</span>`;}).join("")}</div>`:""}
-      <div class="rfoot"><button class="btn secondary fav-btn ${faved?"on":""}" data-sn="${esc(r.sn)}" data-valid="${faved?"false":"true"}">${faved?"★ 已收藏":"☆ 收藏"}</button><button class="btn detail-btn" data-sn="${esc(r.sn)}">官方详情 ↗</button><span>${cfg.show_sn?esc(r.sn):"SN已隐藏"}</span><span>${r.supplier_ok?"":"⚠ 商户异常"}</span></div>
-    </div>`;
-  }).join("") + (arr.length>300?`<div class="empty">仅显示前 300 条，共 ${arr.length} 条</div>`:"");
-  box.querySelectorAll(".fav-btn").forEach(b => b.onclick = () => setFavorite(b.dataset.sn, b.dataset.valid === "true"));
-  box.querySelectorAll(".detail-btn").forEach(b => b.onclick = () => openOfficialDetail(b.dataset.sn));
-  box.querySelectorAll(".info-chip").forEach(b => b.onclick = () => openInfoModal(b.dataset.sn, b.dataset.itab));
-  box.querySelectorAll(".emotion-btn").forEach(b => b.onclick = () => {
-    const card = b.closest(".result");
-    // 灵蕴按钮展开灵蕴列表，情绪按钮展开情绪列表
-    const sel = b.classList.contains("lingyun-btn") ? ".lingyun-list" : ".emotion-list";
-    const list = card.querySelector(sel);
-    if (list) list.style.display = list.style.display === "none" ? "flex" : "none";
-  });
+  box.innerHTML = arr.slice(0,300).map(r => resultCardHtml(r, false)).join("") + (arr.length>300?`<div class="empty">仅显示前 300 条，共 ${arr.length} 条</div>`:"");
+  bindResultCards(box, false);
   return arr.length;
 }
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+/* v16.17：区间输入校验——「≥下限」不能大于或等于「≤上限」 */
+const RANGE_PAIRS = [
+  ["pmin","pmax","战力"],["priceMin","priceMax","价格"],
+  ["godMin","godMax","神兽数量"],["lyMin","lyMax","元素灵韵等级"],
+  ["sb_xy_min","sb_xy_max","轩辕剑等级"],["sb_sn_min","sb_sn_max","神农鼎等级"],
+  ["sb_zr_min","sb_zr_max","祝融火等级"],["sb_cy_min","sb_cy_max","蚩尤旗等级"]
+];
+function rangeInvalidMsg(minStr, maxStr) {
+  const a = String(minStr==null?"":minStr).trim(), b = String(maxStr==null?"":maxStr).trim();
+  if (a === "" || b === "") return "";
+  const x = Number(a), y = Number(b);
+  if (!isFinite(x) || !isFinite(y)) return "";
+  return x >= y ? `「≥下限」(${a}) 不能大于或等于「≤上限」(${b})` : "";
+}
+function findInvalidRange() {
+  for (const [minId, maxId, label] of RANGE_PAIRS) {
+    const a = $(minId), b = $(maxId);
+    if (!a || !b) continue;
+    const err = rangeInvalidMsg(a.value, b.value);
+    if (err) return label + "：" + err;
+  }
+  return "";
+}
+function findCondRangeError(conds, labelOf) {
+  for (const c of conds) {
+    const err = rangeInvalidMsg(c.min, c.max);
+    if (err) return (labelOf ? labelOf(c.k) : c.k) + "：" + err;
+  }
+  return "";
+}
+function checkRangeBeforeApply() {
+  const err = findInvalidRange();
+  if (err) { toast(err + "，请修改后再过滤"); return false; }
+  return true;
+}
 
 /* ---------- QQ官方授权登录 ---------- */
 const QQ_APPID = "101491592";
@@ -3505,6 +3874,10 @@ function applyQQLoginRet(ret) {
     cfg.appid = "101478665";
     cfg.acct_type = "qc";
     localStorage.setItem("wxs_cfg", JSON.stringify(cfg));
+    saveLoginStateFile();
+    loginCheckResult = "valid";
+    const tipMask = $("login-tip-mask");
+    if (tipMask) tipMask.classList.remove("show"); // v17.9：扫码登录成功后自动关闭「登录态已失效」弹窗
     loadCfgUI();
     refreshQQLoginStatus();
     setQQLoginStatus("登录成功（登录态仅保存在本机，不会显示）");
@@ -3747,21 +4120,74 @@ document.querySelectorAll("#search-mode-seg button").forEach(b=>b.onclick=()=>{
   localStorage.setItem("wxs_cfg", JSON.stringify(cfg));
   applySearchModeUI();
 });
+if ($("btn-clear-results")) $("btn-clear-results").onclick = () => {
+  results = []; collected = []; resultsCleared = true;
+  setStatus("已清空搜索结果", 0);
+  $("bar").style.width = "0%";
+  renderResults(); saveResultCache();
+  toast("已清空本次搜索结果");
+};
+/* v17.9：点「开始搜索」后自动滑动到搜索结果区（状态栏 / 进度条 / 结果卡片都在这一块） */
+function scrollToResults() {
+  const el = $("results");
+  if (!el) return;
+  const card = (el.closest && el.closest(".card")) || el;
+  try { card.scrollIntoView({ behavior: "smooth", block: "start" }); }
+  catch(e) { try { card.scrollIntoView(); } catch(e2) {} }
+}
 $("btn-search").onclick = () => {
+  resultsCleared = false;
   if (cfg.fastMode === false) doRealtimeSearch(false);   // 实时搜索：旧版实时拉取行为
   else doSearch(false, false);                          // 本地快速搜索：增量更新本地库
+  setTimeout(scrollToResults, 80);
 };
+/* v18.3：筛选说明右侧「↑ 回到顶部」，一键平滑滚回页面顶部 */
+function scrollToTop() {
+  try { window.scrollTo({top:0, behavior:"smooth"}); }
+  catch(e) { try { window.scrollTo(0,0); } catch(e2) {} }
+}
+/* v18.4：全局悬浮回顶按钮，滚动超过 240px 时显示（结果页深处也能一键回顶） */
+function updateBackTopFab() {
+  const fab = $("btn-fab-top"); if (!fab) return;
+  const y = Number(window.scrollY || (document.documentElement && document.documentElement.scrollTop) || (document.body && document.body.scrollTop) || 0);
+  fab.classList.toggle("show", y > 240);
+}
+if (typeof window.addEventListener === "function") window.addEventListener("scroll", updateBackTopFab, {passive:true});
+if ($("btn-fab-top")) $("btn-fab-top").onclick = () => { scrollToTop(); updateBackTopFab(); };
+updateBackTopFab();
+/* v18.6：数值区间 / 更多条件 / 神兵等级折叠状态持久化，重进软件保持原状 */
+const FOLD_STATE_KEY = "wxs_fold_state";
+function getFoldState() {
+  try { const o = JSON.parse(localStorage.getItem(FOLD_STATE_KEY) || "{}"); return o && typeof o === "object" ? o : {}; }
+  catch(e) { return {}; }
+}
+function saveFoldState() {
+  const st = getFoldState();
+  [["ranges", $("fold-ranges")], ["more", $("fold-more")], ["sb", $("sb-fold")]].forEach(([k, el]) => {
+    if (el) st[k] = !!el.open;
+  });
+  try { localStorage.setItem(FOLD_STATE_KEY, JSON.stringify(st)); } catch(e) {}
+}
+function initFoldState() {
+  const st = getFoldState();
+  [["ranges", $("fold-ranges")], ["more", $("fold-more")], ["sb", $("sb-fold")]].forEach(([k, el]) => {
+    if (!el) return;
+    el.open = (st[k] === true); // 无记录或未展开时默认折叠
+    if (typeof el.addEventListener === "function") el.addEventListener("toggle", saveFoldState);
+  });
+}
 $("btn-stop").onclick = () => { cancel=true; toast("已请求停止"); };
 $("btn-pause").onclick = togglePause;
 /* v16.7：搜索条件页的筛选控件不再逐字符/逐勾选实时重算，统一由「过滤」按钮生效 */
-["stage","pmin","pmax","priceMin","priceMax","emoGt","lyMin","lyMax"].forEach(id=>{
+["stage","pmin","pmax","priceMin","priceMax","emoGt","lyMin","lyMax","godMin","godMax","sb_xy_min","sb_xy_max","sb_sn_min","sb_sn_max","sb_zr_min","sb_zr_max","sb_cy_min","sb_cy_max"].forEach(id=>{
   $(id).oninput = () => {};
   $(id).onchange = () => {};
 });
 if ($("zhaixing1")) $("zhaixing1").onchange = () => {};
 if ($("hide-regress")) $("hide-regress").onchange = () => {};
 if ($("btn-filter")) $("btn-filter").onclick = () => {
-  const n = renderResults(); saveResultCache(); updateFilterStatus("过滤", n);
+  if (!checkRangeBeforeApply()) return;
+  const n = renderResults(); saveResultCache(); updateFilterStatus("过滤", n); refreshSbCount();
   toast("已应用筛选条件");
 };
 /* 排序位于结果区，保持即时生效 */
@@ -4072,6 +4498,23 @@ function initFirstLaunch() {
 function applyNoFx(){
   if (document.body) document.body.classList.toggle("no-fx", !!cfg.noFx);
 }
+/* 界面主题：mori=森屿（默认）/ desk=数据台 / classic=经典（原版） */
+function themeName(t){ return t === "classic" ? "经典" : (t === "desk" ? "数据台" : (t === "sakura" ? "樱花" : "森屿")); }
+function applyTheme(){
+  var t = cfg.theme || "mori";
+  if (t !== "classic" && t !== "desk" && t !== "sakura") t = "mori";
+  var el = document.documentElement;
+  if (el && el.classList) {
+    el.classList.toggle("theme-desk", t === "desk");
+    el.classList.toggle("theme-mori", t === "mori");
+    el.classList.toggle("theme-sakura", t === "sakura");
+    return;
+  }
+  if (document.body && document.body.classList) {
+    document.body.classList.toggle("theme-desk", t === "desk");
+    document.body.classList.toggle("theme-sakura", t === "sakura");
+  }
+}
 function loadCfgUI(){
   $("cfg-abnormal").checked=!!cfg.show_abnormal; $("cfg-sn").checked=!!cfg.show_sn;
   $("cfg-custom-kw").checked=!!cfg.custom_kw; applyCustomKwUI();
@@ -4079,6 +4522,8 @@ function loadCfgUI(){
   if ($("cfg-match-mode")) $("cfg-match-mode").value = (cfg.matchMode === "any") ? "any" : "all";
   refreshMatchModeHint();
   applyNoFx();
+  if ($("cfg-theme")) $("cfg-theme").value = (cfg.theme === "classic") ? "classic" : ((cfg.theme === "desk") ? "desk" : ((cfg.theme === "sakura") ? "sakura" : "mori"));
+  applyTheme();
   $("cfg-workers").value=cfg.workers; $("cfg-pages").value=cfg.pages;
   $("cfg-discount-div").value=cfg.discount_div || 4500;
   $("discount-div-text").textContent=cfg.discount_div || 4500;
@@ -4086,10 +4531,19 @@ function loadCfgUI(){
   $("cfg-splash").value=cfg.splashMode || "never";
   if ($("cfg-cloud-url")) $("cfg-cloud-url").value=cfg.cloudUrl || "";
 }
+/* 主题下拉：选完立即生效并落盘（不必再点「保存设置」也能立刻看到效果） */
+if ($("cfg-theme")) $("cfg-theme").onchange=()=>{
+  var tv = $("cfg-theme").value;
+  cfg.theme = (tv === "classic" || tv === "desk" || tv === "sakura") ? tv : "mori";
+  applyTheme();
+  try { localStorage.setItem("wxs_cfg", JSON.stringify(cfg)); } catch(e) {}
+  toast("界面主题已切换为「" + themeName(cfg.theme) + "」");
+};
 $("btn-save-cfg").onclick=()=>{
   cfg.show_abnormal=$("cfg-abnormal").checked; cfg.show_sn=$("cfg-sn").checked;
   cfg.custom_kw=$("cfg-custom-kw").checked; applyCustomKwUI();
   if ($("cfg-no-fx")) cfg.noFx=$("cfg-no-fx").checked;
+  if ($("cfg-theme")) { var tv = $("cfg-theme").value; cfg.theme = (tv === "classic" || tv === "desk" || tv === "sakura") ? tv : "mori"; }
   if ($("cfg-match-mode")) { cfg.matchMode = $("cfg-match-mode").value === "any" ? "any" : "all"; mode = cfg.matchMode; }
   refreshMatchModeHint();
   cfg.workers=Number($("cfg-workers").value||32); cfg.pages=Number($("cfg-pages").value||0);
@@ -4097,7 +4551,7 @@ $("btn-save-cfg").onclick=()=>{
   cfg.updateUrl=$("cfg-update-url").value.trim();
   cfg.splashMode=$("cfg-splash").value || "never";
   if ($("cfg-cloud-url")) cfg.cloudUrl=$("cfg-cloud-url").value.trim();
-  applyNoFx(); recalcDiscounts();
+  applyNoFx(); applyTheme(); recalcDiscounts();
   localStorage.setItem("wxs_cfg",JSON.stringify(cfg)); renderResults(); saveResultCache();
   $("discount-div-text").textContent=cfg.discount_div;
   toast("设置已保存");
@@ -4199,15 +4653,20 @@ if ($("force-retry")) $("force-retry").onclick = () => { if (gateVersion) forceD
   if (cfg.openid === LEGACY_OPENID || cfg.token === LEGACY_TOKEN) {
     cfg.openid = ""; cfg.token = ""; cfgChanged = true;
   }
+  // v18.1：覆盖安装后 localStorage 可能丢失，从独立文件恢复登录态
+  if (restoreLoginStateFromFile()) cfgChanged = true;
   if (cfgChanged) {
     try { localStorage.setItem("wxs_cfg", JSON.stringify(cfg)); } catch(e) {}
   }
   refreshQQLoginStatus();
   loadCfgUI();
+  initFoldState(); // v18.6：恢复数值区间/更多条件/神兵折叠状态
   applySearchModeUI();
   // 云端搜索已停用，启动不自动拉数据包
   // 每次启动检查更新：发现 force 强更时拦截，必须更新后才能进入
   setTimeout(() => { try { checkUpdateOnStart(); } catch(e) {} }, 1500);
+  // v16.16：每次启动检测登录态是否有效，无效提示重新登录（强更拦截时不弹）
+  setTimeout(() => { try { checkLoginValidOnStartup(); } catch(e) {} }, 2200);
   fillLegalTerms();
   initFirstLaunch();
   initTutorial();   // 教程按钮先绑定，避免无开屏时教程回调早于绑定

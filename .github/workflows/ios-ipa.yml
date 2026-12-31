@@ -1,4 +1,4 @@
-﻿name: Build iOS IPA
+name: Build iOS IPA
 
 on:
   workflow_dispatch:
@@ -39,7 +39,7 @@ jobs:
           mkdir -p android_app/assets
           cp -R apk_x/assets/. android_app/assets/
           # iOS 侧前端覆盖层：仓库 android_app/ios_assets/ 里的文件优先于 APK 内版本
-          # （Android 发布的 APK 仍是 v16.0，iOS 侧已跟到 v16.8：搜索入口上移、数量统计、点按钮过滤等）
+          # （Android 发布的 APK 仍是 v16.0，iOS 侧前端已跟到 v18.6：三套主题 + 可折叠筛选 + 登录态独立文件）
           if [ -d android_app/ios_assets ]; then
             cp -R android_app/ios_assets/. android_app/assets/
             echo '--- applied iOS asset overrides ---'

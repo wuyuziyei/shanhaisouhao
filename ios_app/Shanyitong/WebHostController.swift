@@ -202,6 +202,45 @@ final class WebHostController: UIViewController, WKNavigationDelegate, WKUIDeleg
         deliverLoginResult(json)
     }
 
+    /// 设置页「导出日志」：把前端信息 + 原生运行日志 + 崩溃现场 + 设备信息
+    /// 写成文本文件，再弹系统分享面板，用户可存到「文件」或直接发送。
+    func bridgeExportLog(_ text: String) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            var body = text
+            body += "\n\n==== 原生运行日志 ====\n" + DiagLog.tail(150)
+            let crash = DiagLog.crashTail()
+            if !crash.isEmpty { body += "\n\n==== 崩溃现场 ====\n" + crash }
+            body += "\n\n==== 设备信息 ====\n"
+            body += "系统: \(UIDevice.current.systemName) \(UIDevice.current.systemVersion)\n"
+            body += "机型: \(UIDevice.current.model)\n"
+            body += "App: \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")\n"
+            body += "Bundle: \(Bundle.main.bundleIdentifier ?? "?")\n"
+            let stamp = DateFormatter()
+            stamp.dateFormat = "yyyyMMdd-HHmmss"
+            stamp.locale = Locale(identifier: "en_US_POSIX")
+            let name = "shanyitong-log-\(stamp.string(from: Date())).txt"
+            let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            let url = docs.appendingPathComponent(name)
+            do {
+                try body.write(to: url, atomically: true, encoding: .utf8)
+            } catch {
+                self.bridgeToast("日志写入失败：\(error.localizedDescription)")
+                self.bridgeCallJS("window.__shydtExportLogFail && __shydtExportLogFail()")
+                return
+            }
+            let vc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            if let pop = vc.popoverPresentationController {
+                pop.sourceView = self.webView
+                pop.sourceRect = CGRect(x: self.webView.bounds.midX, y: max(self.webView.bounds.maxY - 60, 1), width: 1, height: 1)
+            }
+            self.present(vc, animated: true) { [weak self] in
+                self?.bridgeToast("日志已生成：\(name)")
+            }
+            self.bridgeCallJS("window.__shydtExportLogDone && __shydtExportLogDone(\(jsLiteral(name)))")
+        }
+    }
+
     func bridgeOpenExternal(_ url: String) {
         guard let u = URL(string: url) else { return }
         DispatchQueue.main.async { [weak self] in self?.openInDetailBrowser(u) }

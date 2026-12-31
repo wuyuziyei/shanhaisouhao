@@ -14,8 +14,8 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
-VERSION_NAME="${VERSION_NAME:-16.8}"
-VERSION_CODE="${VERSION_CODE:-168}"
+VERSION_NAME="${VERSION_NAME:-18.6}"
+VERSION_CODE="${VERSION_CODE:-186}"
 BUNDLE_ID="${BUNDLE_ID:-com.wb.wxs.shanyitong}"
 MIN_IOS="${MIN_IOS:-13.4}"
 SIGN_IDENTITY="${SIGN_IDENTITY:-}"

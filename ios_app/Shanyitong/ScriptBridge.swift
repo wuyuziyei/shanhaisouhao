@@ -12,10 +12,17 @@ protocol BridgeDelegate: AnyObject {
     func bridgeQRClose()
     func bridgeLoginResult(_ json: String)
     func bridgeOpenExternal(_ url: String)
+    /// 设置页「导出日志」：把日志写成文件并弹系统分享面板
+    func bridgeExportLog(_ text: String)
     func bridgeOpenDetail(url: String, openid: String, token: String, appid: String, acctype: String)
 }
 
 /// 把前端的 AndroidUpdate / AndroidNotify / AndroidMD5 / AndroidLogin 桥接到原生实现
+/// 默认实现：扫码浮窗页没有导出入口，直接忽略
+extension BridgeDelegate {
+    func bridgeExportLog(_ text: String) { }
+}
+
 final class ScriptBridge: NSObject, WKScriptMessageHandler {
     weak var delegate: BridgeDelegate?
     private let role: String
@@ -52,6 +59,8 @@ final class ScriptBridge: NSObject, WKScriptMessageHandler {
             downloadUpdate(url: str(0), md5: str(1))
         case "copyText":
             copyText(str(0))
+        case "exportLog":
+            delegate?.bridgeExportLog(str(0))
         case "openExternal":
             delegate?.bridgeOpenExternal(str(0))
         case "openDetailWithLogin":

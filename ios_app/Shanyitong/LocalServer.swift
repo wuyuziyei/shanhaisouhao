@@ -665,7 +665,8 @@ final class LocalServer {
 
     private func storeRoute(_ req: Request) -> Response {
         let name = req.query["name"] ?? ""
-        guard name == AppInfo.localDBFile || name == AppInfo.searchCacheFile else {
+        guard name == AppInfo.localDBFile || name == AppInfo.searchCacheFile
+              || name == AppInfo.loginStateFile else {
             return text("bad name", status: 400)
         }
         let action = String(req.path.dropFirst("/__store/".count))

@@ -2,13 +2,16 @@ import Foundation
 import UIKit
 
 enum AppInfo {
-    static let versionName = "16.8"
-    static let versionCode = 168
+    static let versionName = "18.6"
+    static let versionCode = 186
     static let defaultBundleId = "com.wb.wxs.shanyitong"
     static let mobileUA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
     static let desktopUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     static let uaSuffix = " WXSFindAccount/1.0"
+
     static let localDBFile = "wxs_local_db.json"
+    /// v18.1：登录态独立文件（覆盖安装后免重新扫码），对齐安卓 login_state.json
+    static let loginStateFile = "login_state.json"
     static let searchCacheFile = "wxs_search_cache.json"
     static let qqAppId = "101478665"
     static let qqRedirectUri = "https://xinyue.qq.com/comm-htdocs/login/qc_redirect.html?parent_domain=https%3A%2F%2Fxinyue.qq.com"

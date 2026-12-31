@@ -73,6 +73,14 @@ enum DiagLog {
         close(fd)
     }
 
+    /// 崩溃现场（若有），供「导出日志」使用
+    static func crashTail(_ maxLines: Int = 200) -> String {
+        guard let text = try? String(contentsOf: shydtCrashPath(), encoding: .utf8) else { return "" }
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let cut = lines.count > maxLines ? lines.suffix(maxLines) : lines[0...]
+        return cut.joined(separator: "\n")
+    }
+
     static func tail(_ maxLines: Int = 60) -> String {
         guard let text = try? String(contentsOfFile: shydtLogPath(), encoding: .utf8) else { return "" }
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
