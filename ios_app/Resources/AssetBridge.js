@@ -116,12 +116,10 @@
       body: desc
     };
     if (o.signal) req.signal = o.signal;
-    return originFetch('/__proxy', req).then(function (r) {
-      if (!r.ok) throw new Error('代理请求失败 HTTP ' + r.status);
-      return r.json();
-    }).then(function (obj) {
-      if (!obj) throw new Error('代理返回为空');
-      if (obj.error) throw new Error(obj.error);
+
+    function unwrap(obj) {
+      if (!obj) { var e0 = new Error('代理返回为空'); e0.shydtNative = true; throw e0; }
+      if (obj.error) { var e1 = new Error(obj.error); e1.shydtNative = true; throw e1; }
       var bytes = base64ToBytes(obj.bodyB64 || '');
       var h = {};
       var src = obj.headers || {};
@@ -132,6 +130,39 @@
         status: obj.status || 200,
         statusText: obj.statusText || '',
         headers: h
+      });
+    }
+
+    function once() {
+      return originFetch('/__proxy', req).then(function (r) {
+        if (!r.ok) { var e = new Error('代理请求失败 HTTP ' + r.status); e.shydtNative = true; throw e; }
+        return r.json();
+      }).then(unwrap);
+    }
+
+    /* iOS 高版本（WebKit 会复用长连接）偶发拿到已被服务端关掉的旧连接，
+     * 而 /__proxy 用的是 POST —— WebKit 不会自动重试 POST，
+     * fetch 于是直接以「Load failed」失败。这里手动重试一次：
+     * 首次失败后 WebKit 会把坏连接踢出连接池，重试即落在新连接上。 */
+    return once().catch(function (e) {
+      if (e && e.shydtNative) throw e;
+      try {
+        if (window.__shydtSetDiag) {
+          window.__shydtSetDiag('本地代理失败，重试一次：' + (e && e.message ? e.message : e));
+        }
+      } catch (e2) {}
+      return once().catch(function (e3) {
+        var msg = (e3 && e3.message ? e3.message : String(e3));
+        try {
+          if (window.__shydtSetDiag) {
+            originFetch('/__diag').then(function (r) { return r.text(); }).then(function (t) {
+              if (window.__shydtSetDiag) {
+                window.__shydtSetDiag('本地代理仍无响应：' + msg + '\n--- 服务端日志 ---\n' + String(t).slice(-1200));
+              }
+            }).catch(function () {});
+          }
+        } catch (e4) {}
+        throw new Error('本地代理无响应：' + msg);
       });
     });
   }

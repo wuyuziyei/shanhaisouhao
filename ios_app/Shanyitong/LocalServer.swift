@@ -337,21 +337,31 @@ final class LocalServer {
             readMore()
         }
 
+        /// 把 buffer 里已经收全的请求逐个派发出去。
+        /// 返回 true 表示确实派发了一个请求（此时不能立刻再 receive：
+        /// NWConnection 同时只允许一个未决的 receive）。
+        @discardableResult
+        private func pump() -> Bool {
+            guard let (req, consumed) = server.parse(buffer) else { return false }
+            buffer = server.drain(buffer, consumed: consumed)
+            server.dispatch(req, sender: { [weak self] payload, cb in
+                guard let self = self else { cb(); return }
+                self.conn.send(content: payload, completion: .contentProcessed { _ in cb() })
+            }, done: { [weak self] keepAlive in
+                guard let self = self else { return }
+                if !keepAlive { self.server.release(self.conn); self.conn.cancel(); return }
+                // buffer 里可能还攒着下一个请求（长连接复用），先把它发出去，
+                // 否则要等客户端再发新数据才会被读到，前端就会等到超时。
+                if !self.pump() { self.readMore() }
+            })
+            return true
+        }
+
         private func readMore() {
             conn.receive(minimumIncompleteLength: 1, maximumLength: 512 * 1024) { [weak self] data, _, isComplete, error in
                 guard let self = self else { return }
                 if let d = data, !d.isEmpty { self.buffer.append(d) }
-                if let (req, consumed) = self.server.parse(self.buffer) {
-                    self.buffer = self.server.drain(self.buffer, consumed: consumed)
-                    self.server.dispatch(req, sender: { [weak self] payload, cb in
-                        guard let self = self else { cb(); return }
-                        self.conn.send(content: payload, completion: .contentProcessed { _ in cb() })
-                    }, done: { [weak self] keepAlive in
-                        guard let self = self else { return }
-                        if keepAlive { self.readMore() } else { self.server.release(self.conn); self.conn.cancel() }
-                    })
-                    return
-                }
+                if self.pump() { return }
                 if isComplete || error != nil { self.server.release(self.conn); self.conn.cancel(); return }
                 self.readMore()
             }
@@ -366,6 +376,36 @@ final class LocalServer {
         private var source: DispatchSourceRead?
         private var buffer = Data()
         private var closed = false
+        /// 请求已收到、响应还没写完的数量 / 对端半关闭标记。
+        /// 响应是在 URLSession 的回调线程上写的，这里用锁保护，
+        /// 免得和读线程抢同一个计数。
+        private let stateLock = NSLock()
+        private var pending = 0
+        private var peerClosed = false
+
+        private func beginRequest() {
+            stateLock.lock()
+            pending += 1
+            stateLock.unlock()
+        }
+
+        /// 响应写完后调用；返回 true 表示这条连接可以关了
+        private func endRequest() -> Bool {
+            stateLock.lock()
+            pending -= 1
+            let shouldClose = (pending <= 0 && peerClosed)
+            stateLock.unlock()
+            return shouldClose
+        }
+
+        /// 对端半关闭；返回 true 表示没有在途响应、可以关连接
+        private func markPeerClosed() -> Bool {
+            stateLock.lock()
+            peerClosed = true
+            let idle = (pending <= 0)
+            stateLock.unlock()
+            return idle
+        }
 
         init(fd: Int32, server: LocalServer) {
             self.fd = fd
@@ -402,10 +442,19 @@ final class LocalServer {
             if n > 0 {
                 buffer.append(contentsOf: chunk[0..<n])
                 guard let server = server else { closeConn(); return }
-                if let (req, consumed) = server.parse(buffer) {
+                // 一段 TCP 里可能带多个请求：新版 WebKit 会复用长连接，
+                // 两个请求可能挤在同一批数据里。必须把 buffer 里攒下的请求
+                // 全部处理完，否则后一个请求没人应答，前端 fetch 只能等到
+                // 超时，表现为「Load failed」。
+                while let (req, consumed) = server.parse(buffer) {
                     buffer = server.drain(buffer, consumed: consumed)
+                    beginRequest()
                     server.dispatch(req, sender: { [weak self] payload, cb in
-                        self?.sendAll(payload) { cb() }
+                        guard let self = self else { cb(); return }
+                        self.sendAll(payload) {
+                            if self.endRequest() { self.closeConn() }
+                            cb()
+                        }
                     }, done: { [weak self] keepAlive in
                         guard let self = self else { return }
                         // keep-alive 的下一个请求交给 DispatchSource 再次触发读，
@@ -415,7 +464,13 @@ final class LocalServer {
                 }
                 return
             }
-            if n == 0 { closeConn(); return }
+            if n == 0 {
+                // 对端半关闭：可能还有响应在途。此时立刻关 fd 会让客户端
+                // 收到 RST，而 /__proxy 用的是 POST，WebKit 不会自动重试
+                // POST，于是直接报「Load failed」。先把在途响应写完再关。
+                if self.markPeerClosed() { closeConn() }
+                return
+            }
             let e = errno
             if e == EAGAIN || e == EWOULDBLOCK { return }
             closeConn()
@@ -575,6 +630,10 @@ final class LocalServer {
         }
         if req.path == "/__proxy" {
             proxy(req, completion: finish)
+            return
+        }
+        if req.path == "/__diag" {
+            finish(text(DiagLog.tail(80)))
             return
         }
         finish(route(req))
