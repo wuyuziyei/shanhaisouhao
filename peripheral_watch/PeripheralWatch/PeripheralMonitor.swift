@@ -128,7 +128,7 @@ final class PeripheralMonitor: NSObject {
         startScanning()
     }
 
-    /// 每 3 秒巡检一次：超过 12 秒未再出现的设备判定为“拔出”
+    /// 每 3 秒巡检一次：超过 12 秒未再出现的设备判定为「拔出」
     private func startTimer() {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
@@ -211,6 +211,7 @@ extension PeripheralMonitor: CBCentralManagerDelegate {
         let advertised = advertisementData[CBAdvertisementDataLocalNameKey] as? String
         let name = peripheral.name ?? advertised ?? "未知外设"
         let services = (advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID])?.map { $0.uuidString } ?? []
+        let manufacturer = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data
         let id = peripheral.identifier.uuidString
         let rssi = RSSI.intValue
 
@@ -223,6 +224,7 @@ extension PeripheralMonitor: CBCentralManagerDelegate {
         record.rssi = rssi
         record.lastSeen = Date()
         if !services.isEmpty { record.serviceUUIDs = services }
+        if let manufacturer = manufacturer { record.manufacturerData = manufacturer }
         seen[id] = record
 
         if isNew {
@@ -246,6 +248,9 @@ extension PeripheralMonitor: CBCentralManagerDelegate {
                                                  isConnected: false, serviceUUIDs: [])
         record.isConnected = true
         seen[id] = record
+        // 连上之后把服务与特征全部挖出来，供「服务与特征详情」查看
+        peripheral.delegate = self
+        peripheral.discoverServices(nil)
         rebuild()
         emit(PeripheralEvent(kind: .connected, name: record.name, identifier: id, detail: "已建立连接"))
         notifyUpdate()
@@ -286,5 +291,51 @@ extension PeripheralMonitor: CBCentralManagerDelegate {
         }
         rebuild()
         notifyUpdate()
+    }
+}
+
+extension PeripheralMonitor: CBPeripheralDelegate {
+
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        for svc in peripheral.services ?? [] {
+            peripheral.discoverCharacteristics(nil, for: svc)
+        }
+        updateServices(peripheral)
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService,
+                    error: Error?) {
+        updateServices(peripheral)
+    }
+
+    private func updateServices(_ peripheral: CBPeripheral) {
+        var list: [PeripheralService] = []
+        for svc in peripheral.services ?? [] {
+            var chars: [PeripheralCharacteristic] = []
+            for ch in svc.characteristics ?? [] {
+                chars.append(PeripheralCharacteristic(uuid: ch.uuid.uuidString,
+                                                      properties: describe(ch.properties),
+                                                      valueHex: (ch.value ?? Data()).hexString))
+            }
+            list.append(PeripheralService(uuid: svc.uuid.uuidString, characteristics: chars))
+        }
+        let id = peripheral.identifier.uuidString
+        guard var record = seen[id] else { return }
+        record.services = list
+        seen[id] = record
+        rebuild()
+        notifyUpdate()
+    }
+
+    private func describe(_ props: CBCharacteristicProperties) -> String {
+        var parts: [String] = []
+        if props.contains(.read) { parts.append("读") }
+        if props.contains(.write) { parts.append("写") }
+        if props.contains(.writeWithoutResponse) { parts.append("写(无响应)") }
+        if props.contains(.notify) { parts.append("通知") }
+        if props.contains(.indicate) { parts.append("指示") }
+        if props.contains(.broadcast) { parts.append("广播") }
+        if props.contains(.encrypted) { parts.append("加密") }
+        return parts.isEmpty ? "-" : parts.joined(separator: "/")
     }
 }

@@ -8,14 +8,11 @@ final class EventLogViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "事件日志"
-        navigationItem.rightBarButtonItem = UIBarButtonItem(title: "导出 CSV",
-                                                            style: .plain,
-                                                            target: self,
-                                                            action: #selector(exportCSV))
-        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "清空",
-                                                           style: .plain,
-                                                           target: self,
-                                                           action: #selector(confirmClear))
+        // 注意：不要占用 leftBarButtonItem，否则系统的返回键会被顶掉（推入的页面就回不去了）
+        navigationItem.rightBarButtonItems = [
+            UIBarButtonItem(title: "导出 CSV", style: .plain, target: self, action: #selector(exportCSV)),
+            UIBarButtonItem(title: "清空", style: .plain, target: self, action: #selector(confirmClear))
+        ]
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 56
     }

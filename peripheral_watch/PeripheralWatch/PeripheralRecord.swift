@@ -8,6 +8,8 @@ struct PeripheralRecord {
     var lastSeen: Date
     var isConnected: Bool
     var serviceUUIDs: [String]
+    var manufacturerData: Data? = nil
+    var services: [PeripheralService] = []
 
     var rssiDescription: String {
         switch rssi {
@@ -22,4 +24,22 @@ struct PeripheralRecord {
     var ageText: String {
         return "\(Int(Date().timeIntervalSince(lastSeen))) 秒前"
     }
+
+    var manufacturerHex: String {
+        guard let data = manufacturerData, !data.isEmpty else { return "" }
+        return data.hexString
+    }
+}
+
+/// 连接后发现的 GATT 服务
+struct PeripheralService {
+    let uuid: String
+    var characteristics: [PeripheralCharacteristic]
+}
+
+/// GATT 特征：UUID、属性、当前值
+struct PeripheralCharacteristic {
+    let uuid: String
+    let properties: String
+    let valueHex: String
 }

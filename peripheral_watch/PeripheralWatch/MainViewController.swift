@@ -116,6 +116,9 @@ final class MainViewController: UITableViewController {
                 if !item.serviceUUIDs.isEmpty {
                     parts.append(item.serviceUUIDs.joined(separator: ","))
                 }
+                if !item.manufacturerHex.isEmpty {
+                    parts.append("厂商:" + item.manufacturerHex)
+                }
                 cell.detailTextLabel?.text = parts.joined(separator: " · ")
                 cell.accessoryType = item.isConnected ? .checkmark : .none
             }
@@ -184,6 +187,14 @@ final class MainViewController: UITableViewController {
         sheet.addAction(UIAlertAction(title: connectTitle, style: .default) { [weak self] _ in
             self?.monitor.toggleConnection(record.id)
         })
+        if !record.services.isEmpty {
+            sheet.addAction(UIAlertAction(title: "服务与特征详情", style: .default) { [weak self] _ in
+                self?.showServiceDetail(record)
+            })
+        }
+        sheet.addAction(UIAlertAction(title: "复制标识信息", style: .default) { [weak self] _ in
+            self?.copyIdentity(record)
+        })
         sheet.addAction(UIAlertAction(title: "从列表移除", style: .destructive) { [weak self] _ in
             self?.monitor.forget(record.id)
         })
@@ -193,6 +204,48 @@ final class MainViewController: UITableViewController {
             pop.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
         }
         present(sheet, animated: true, completion: nil)
+    }
+
+    /// 连接后把服务 / 特征 / 厂商数据摊开给用户看（用于照抄去模拟外设）
+    private func showServiceDetail(_ record: PeripheralRecord) {
+        var lines: [String] = []
+        if !record.serviceUUIDs.isEmpty {
+            lines.append("广播服务 UUID：")
+            lines.append(record.serviceUUIDs.joined(separator: "\n"))
+        }
+        if !record.manufacturerHex.isEmpty {
+            lines.append("厂商数据：\(record.manufacturerHex)")
+        }
+        for svc in record.services {
+            lines.append("服务 \(svc.uuid)")
+            for ch in svc.characteristics {
+                lines.append("  · \(ch.uuid)  [\(ch.properties)]  值=\(ch.valueHex)")
+            }
+        }
+        if lines.isEmpty {
+            lines.append("还没有服务信息：先点「连接」，连上后会自动发现服务与特征。")
+        }
+        let text = lines.joined(separator: "\n")
+        let alert = UIAlertController(title: "服务与特征", message: text, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "复制", style: .default) { _ in
+            UIPasteboard.general.string = text
+        })
+        alert.addAction(UIAlertAction(title: "关闭", style: .cancel, handler: nil))
+        present(alert, animated: true, completion: nil)
+    }
+
+    private func copyIdentity(_ record: PeripheralRecord) {
+        var text = "name=\(record.name)\nid=\(record.id)"
+        if !record.serviceUUIDs.isEmpty {
+            text += "\nservices=" + record.serviceUUIDs.joined(separator: ",")
+        }
+        if !record.manufacturerHex.isEmpty {
+            text += "\nmanufacturer=" + record.manufacturerHex
+        }
+        UIPasteboard.general.string = text
+        let alert = UIAlertController(title: "已复制到剪贴板", message: text, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "好", style: .default, handler: nil))
+        present(alert, animated: true, completion: nil)
     }
 
     private func presentAbout() {
