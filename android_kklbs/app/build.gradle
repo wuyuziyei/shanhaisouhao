@@ -1,0 +1,36 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.local.kkble'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.local.kkble"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "0.1.0"
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+            debuggable true
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// 刻意不引任何第三方库：BLE 探针只需要 Android SDK 自带的 API，
+// 少一个依赖就少一个版本冲突，也方便在 GitHub Actions 上稳定构建。
+dependencies {
+}

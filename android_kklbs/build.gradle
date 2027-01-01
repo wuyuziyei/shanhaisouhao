@@ -1,0 +1,4 @@
+// 顶层构建脚本：只声明 AGP，模块内 apply
+plugins {
+    id 'com.android.application' version '8.1.4' apply false
+}
