@@ -1,0 +1,40 @@
+# 用 XcodeGen 生成 Xcode 工程（可选，方便在 Xcode 里调试）
+#   brew install xcodegen
+#   cd peripheral_watch && xcodegen generate && open PeripheralWatch.xcodeproj
+name: PeripheralWatch
+options:
+  bundleIdPrefix: com.local
+  deploymentTarget:
+    iOS: "13.4"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    PRODUCT_BUNDLE_IDENTIFIER: com.local.peripheralwatch
+    INFOPLIST_FILE: Resources/Info.plist
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Manual
+    SWIFT_OPTIMIZATION_LEVEL: "-O"
+
+targets:
+  PeripheralWatch:
+    type: application
+    platform: iOS
+    sources:
+      - path: PeripheralWatch
+      - path: Resources/LaunchScreen.storyboard
+        type: file
+        buildPhase: resources
+      - path: Resources/AppIcon1024.png
+        type: file
+        buildPhase: resources
+    dependencies:
+      - sdk: CoreBluetooth.framework
+      - sdk: ExternalAccessory.framework
+      - sdk: UserNotifications.framework
+    scheme:
+      gatherCoverageData: false

@@ -1,0 +1,32 @@
+name: Build PeripheralWatch IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'pw-v*'
+
+jobs:
+  build:
+    name: Build unsigned IPA (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build IPA
+        working-directory: peripheral_watch
+        run: |
+          chmod +x build_ipa.sh
+          ./build_ipa.sh
+
+      - name: Show result
+        run: ls -lh peripheral_watch/build/
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: peripheralwatch-ipa-macos-latest
+          path: peripheral_watch/build/*.ipa
+          if-no-files-found: error
