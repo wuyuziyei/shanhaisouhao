@@ -335,7 +335,7 @@ extension PeripheralMonitor: CBPeripheralDelegate {
         if props.contains(.notify) { parts.append("通知") }
         if props.contains(.indicate) { parts.append("指示") }
         if props.contains(.broadcast) { parts.append("广播") }
-        if props.contains(.encrypted) { parts.append("加密") }
+        if props.contains(.authenticatedSignedWrites) { parts.append("签名写") }
         return parts.isEmpty ? "-" : parts.joined(separator: "/")
     }
 }

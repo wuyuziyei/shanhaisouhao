@@ -50,7 +50,7 @@ peripheral_watch/
 ```bash
 xcode-select --install          # 只装 Command Line Tools 就够
 cd peripheral_watch
-./build_ipa.sh                   # 产出 build/PeripheralWatch_v1.1.0.ipa
+./build_ipa.sh                   # 产出 build/PeripheralWatch_v1.1.1.ipa
 ```
 
 带证书签名（可上 TestFlight / App Store）：
@@ -69,7 +69,7 @@ PROFILE="/path/to/你的.mobileprovision" \
 把 `peripheral_watch/` 和 `.github/workflows/peripheral-watch-ipa.yml` 一起推到仓库，然后：
 
 - 仓库页 **Actions → Build PeripheralWatch IPA → Run workflow**，或
-- 打 `pw-v*` 标签触发（例如 `pw-v1.1.0`）
+- 打 `pw-v*` 标签触发（例如 `pw-v1.1.1`）
 
 跑完在 Artifacts 里下载 `peripheralwatch-ipa-macos-latest`（ad-hoc 签名，需再用 Sideloadly / AltStore 重签）。
 

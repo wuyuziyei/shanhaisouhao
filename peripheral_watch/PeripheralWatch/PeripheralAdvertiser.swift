@@ -72,6 +72,8 @@ final class PeripheralAdvertiser: NSObject {
 
     private var manager: CBPeripheralManager?
     private var localService: CBMutableService?
+    private var charValueData: Data?
+    private var lastWriteData: Data?
 
     private override init() {
         let d = UserDefaults.standard
@@ -107,20 +109,22 @@ final class PeripheralAdvertiser: NSObject {
         manager.stopAdvertising()
 
         let uuidText = serviceUUIDText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !uuidText.isEmpty, let uuid = CBUUID(string: uuidText) else {
+        guard !uuidText.isEmpty else {
             state = .failed
             lastError = "请填写有效的服务 UUID"
             onUpdate?()
             return
         }
+        let uuid = CBUUID(string: uuidText)
 
-        let svc = CBMutableService(type: uuid, primaryService: true)
+        charValueData = Data(hex: characteristicValueHex) ?? Data()
+        let svc = CBMutableService(type: uuid, primary: true)
         let charText = characteristicUUIDText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !charText.isEmpty, let cUUID = CBUUID(string: charText) {
-            let value = Data(hex: characteristicValueHex) ?? Data()
+        if !charText.isEmpty {
+            let cUUID = CBUUID(string: charText)
             let ch = CBMutableCharacteristic(type: cUUID,
                                               properties: [.read, .write],
-                                              value: value,
+                                              value: charValueData,
                                               permissions: [.readable, .writeable])
             svc.characteristics = [ch]
         }
@@ -168,34 +172,29 @@ extension PeripheralAdvertiser: CBPeripheralManagerDelegate {
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
-        if let ch = request.characteristic,
-           let svc = localService,
-           let original = svc.characteristics?.first(where: { $0.uuid == ch.uuid }),
-           let value = original.value {
+        if let value = charValueData {
             request.value = value
         }
-        peripheral.respond(to: request, result: .success)
+        peripheral.respond(to: request, withResult: .success)
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
         for r in requests {
-            if let ch = r.characteristic,
-               let svc = localService,
-               let idx = svc.characteristics?.firstIndex(where: { $0.uuid == ch.uuid }) {
-                svc.characteristics?[idx].value = r.value
+            if let value = r.value {
+                lastWriteData = value
             }
-            peripheral.respond(to: r, result: .success)
+            peripheral.respond(to: r, withResult: .success)
         }
     }
 }
 
 extension Data {
-    /// 十六进制字符串转字节数组
+    /// 十六进制字符串转字节数组（空串或非法字符返回 nil）
     init?(hex: String) {
         let cleaned = hex.replacingOccurrences(of: " ", with: "")
             .replacingOccurrences(of: ":", with: "")
             .replacingOccurrences(of: "-", with: "")
-        if cleaned.isEmpty { return Data() }
+        if cleaned.isEmpty { return nil }
         guard cleaned.count % 2 == 0 else { return nil }
         var bytes = [UInt8]()
         bytes.reserveCapacity(cleaned.count / 2)

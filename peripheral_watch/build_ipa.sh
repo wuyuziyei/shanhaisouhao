@@ -13,8 +13,8 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-VERSION_NAME="${VERSION_NAME:-1.1.0}"
-VERSION_CODE="${VERSION_CODE:-3}"
+VERSION_NAME="${VERSION_NAME:-1.1.1}"
+VERSION_CODE="${VERSION_CODE:-4}"
 BUNDLE_ID="${BUNDLE_ID:-com.local.peripheralwatch}"
 MIN_IOS="${MIN_IOS:-13.4}"
 SIGN_IDENTITY="${SIGN_IDENTITY:-}"
