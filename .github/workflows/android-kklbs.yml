@@ -26,13 +26,17 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # runner 镜像自带 Android SDK，这里只补齐编译需要的组件并接受许可
+      - name: Prepare Android SDK
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Build APK
         working-directory: android_kklbs
         run: |
-          gradle --no-daemon assembleDebug
+          gradle --no-daemon assembleDebug --stacktrace
 
       - name: Show result
         run: ls -lh android_kklbs/app/build/outputs/apk/debug/
