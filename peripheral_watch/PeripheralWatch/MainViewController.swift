@@ -178,7 +178,7 @@ final class MainViewController: UITableViewController {
 
     private func showActions(for record: PeripheralRecord) {
         let sheet = UIAlertController(title: record.name,
-                                      message: record.identifier,
+                                      message: record.id,
                                       preferredStyle: .actionSheet)
         let connectTitle = record.isConnected ? "断开连接" : "连接"
         sheet.addAction(UIAlertAction(title: connectTitle, style: .default) { [weak self] _ in

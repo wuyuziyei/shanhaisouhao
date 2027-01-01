@@ -15,7 +15,7 @@ final class EventStore {
         return dir.appendingPathComponent("events.json")
     }
 
-    private override init() { }
+    private init() { }
 
     func load() {
         guard let data = try? Data(contentsOf: fileURL) else { return }
